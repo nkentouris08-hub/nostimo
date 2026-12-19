@@ -38,10 +38,10 @@ node scripts/check-i18n.mjs
 ## Before going live (pre-deployment checklist)
 
 - [ ] **Gemini billing.** Turn on billing for the Gemini API key with a spending cap (about €5) in
-      Google AI Studio. The free tier must not serve users in the EU/UK/Switzerland. Remind Nikolas.
+      Google AI Studio. The free tier must not serve users in the EU/UK/Switzerland. Remind Nikolas. Steps: AI Studio → set up billing on the key's project (prepay min $5) → Spend → Monthly spend cap.
 - [ ] Google OAuth: Branding home page + privacy policy links, then Publish app (Audience page)
 - [x] Privacy page in the app (`/privacy`; set `CONTACT_EMAIL` in `src/config.ts` to show a contact line)
-- [ ] Supabase auth `site_url` and redirect URLs set to the Vercel domain (`supabase/config.jsonc`, then `config push`)
+- [x] Supabase auth `site_url` and redirect URLs set to https://nostimo-ten.vercel.app (2026-12-19)
 - [x] PWA icons (`scripts/make-icons.mjs`)
 - [x] Delete the `health` edge function (anyone could spend Gemini quota through it)
 - [ ] Clear test rows from `ai_requests`; keep the 12 demo recipes
