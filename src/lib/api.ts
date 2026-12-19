@@ -1,0 +1,95 @@
+import { useQuery } from '@tanstack/react-query'
+import i18n from '@/i18n'
+import type { GenerateResponse, RecipeFull, SearchFilters, StorePrice } from '@/lib/types'
+import { callFunction, supabase } from '@/lib/supabase'
+
+export const FULL_SELECT =
+  '*, recipe_ingredients(id,ingredient_id,name,quantity,unit,quantity_canonical,optional,category,est_price,price_source,price_date,position), recipe_steps(id,position,text,image_url)'
+
+export function sortParts(r: RecipeFull): RecipeFull {
+  return {
+    ...r,
+    recipe_ingredients: [...(r.recipe_ingredients ?? [])].sort((a, b) => a.position - b.position),
+    recipe_steps: [...(r.recipe_steps ?? [])].sort((a, b) => a.position - b.position),
+  }
+}
+
+export async function generateRecipes(filters: SearchFilters): Promise<GenerateResponse & { have_ingredient_ids?: string[] }> {
+  const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'el'
+  const res = await callFunction<GenerateResponse & { have_ingredient_ids?: string[] }>('generate-recipes', { lang, filters: filters as unknown as Record<string, unknown> })
+  return { ...res, recipes: res.recipes.map(sortParts) }
+}
+
+export async function fetchRecipe(id: string): Promise<RecipeFull | null> {
+  const { data, error } = await supabase.from('recipes').select(FULL_SELECT).eq('id', id).maybeSingle()
+  if (error) throw error
+  return data ? sortParts(data as RecipeFull) : null
+}
+
+export function useRecipe(id: string | undefined) {
+  return useQuery({ queryKey: ['recipe', id], queryFn: () => fetchRecipe(id!), enabled: Boolean(id) })
+}
+
+export async function fetchRecipes(ids: string[]): Promise<RecipeFull[]> {
+  if (!ids.length) return []
+  const { data, error } = await supabase.from('recipes').select(FULL_SELECT).in('id', ids)
+  if (error) throw error
+  return (data as RecipeFull[]).map(sortParts)
+}
+
+// Hero images are drawn in the background after generation. Poll their URLs until all are there (max ~90 s).
+export function useHeroImages(ids: string[]) {
+  return useQuery({
+    queryKey: ['hero-images', ids],
+    enabled: ids.length > 0,
+    queryFn: async () => {
+      const { data } = await supabase.from('recipes').select('id,image_url').in('id', ids)
+      return Object.fromEntries((data ?? []).map((r) => [r.id, r.image_url as string | null]))
+    },
+    refetchInterval: (q) => {
+      const d = q.state.data
+      if (d && Object.values(d).every(Boolean)) return false
+      return q.state.dataUpdateCount > 18 ? false : 5000
+    },
+  })
+}
+
+export async function latestStorePrices(ingredientIds: string[]): Promise<StorePrice[]> {
+  const ids = [...new Set(ingredientIds.filter(Boolean))]
+  if (!ids.length) return []
+  const { data, error } = await supabase
+    .from('latest_prices')
+    .select('ingredient_id,store,price,unit,captured_on')
+    .in('ingredient_id', ids)
+    .eq('source', 'posokanei')
+  if (error) throw error
+  return (data ?? []).map((p) => ({ ...p, price: Number(p.price) })) as StorePrice[]
+}
+
+export function useStorePrices(ingredientIds: string[]) {
+  return useQuery({ queryKey: ['store-prices', [...new Set(ingredientIds)].sort()], queryFn: () => latestStorePrices(ingredientIds), enabled: ingredientIds.length > 0, staleTime: 10 * 60_000 })
+}
+
+export async function stepImage(stepId: string) {
+  return callFunction<{ status: 'ready' | 'pending' | 'failed'; image_url?: string }>('step-image', { step_id: stepId })
+}
+
+export function useVideo(recipeId: string | undefined) {
+  return useQuery({
+    queryKey: ['video', recipeId],
+    enabled: Boolean(recipeId),
+    staleTime: Infinity,
+    queryFn: () => callFunction<{ video_id: string | null; video_title: string | null }>('recipe-video', { recipe_id: recipeId }),
+  })
+}
+
+export function useDemoRecipes() {
+  const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'el'
+  return useQuery({
+    queryKey: ['demo', lang],
+    queryFn: async () => {
+      const { data } = await supabase.from('recipes').select(FULL_SELECT).eq('is_demo', true).eq('lang', lang).order('created_at', { ascending: false }).limit(6)
+      return ((data ?? []) as RecipeFull[]).map(sortParts)
+    },
+  })
+}

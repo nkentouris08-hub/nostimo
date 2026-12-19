@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/commissioner/full.css";
+
+/* Nostimo design system
+   One warm accent (terracotta), warm neutral greys, lots of white.
+   No gradients. Fonts both cover Greek: Commissioner for headings, Inter for text. */
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Commissioner Variable', 'Inter Variable', ui-sans-serif, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-terracotta: var(--primary);
+  --color-terracotta-soft: var(--terracotta-soft);
+  --color-success: var(--success);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.23 0.012 55);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.012 55);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.23 0.012 55);
+  --primary: oklch(0.6 0.135 40);
+  --primary-foreground: oklch(0.99 0.004 75);
+  --terracotta-soft: oklch(0.95 0.025 45);
+  --secondary: oklch(0.97 0.004 75);
+  --secondary-foreground: oklch(0.27 0.012 55);
+  --muted: oklch(0.97 0.004 75);
+  --muted-foreground: oklch(0.52 0.01 60);
+  --accent: oklch(0.955 0.012 50);
+  --accent-foreground: oklch(0.27 0.012 55);
+  --destructive: oklch(0.56 0.2 27);
+  --success: oklch(0.52 0.09 145);
+  --border: oklch(0.92 0.005 70);
+  --input: oklch(0.9 0.006 70);
+  --ring: oklch(0.6 0.135 40 / 60%);
+  --radius: 0.9rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+  .lift {
+    @apply transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_oklch(0.3_0.02_50/0.25)];
+  }
+  /* Thermal receipt: zigzag torn bottom edge. */
+  .receipt {
+    --tooth: 10px;
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift { @apply hover:translate-y-0; }
+}
