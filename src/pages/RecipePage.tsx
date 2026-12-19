@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AiBadge, PriceLabel, TierBadge, totalSource } from '@/components/recipe/Badges'
+import { AddToPlan } from '@/components/recipe/AddToPlan'
 import { CookThisButton, SaveButton } from '@/components/recipe/CardActions'
 import { RecipeImage } from '@/components/recipe/RecipeImage'
 import { Button } from '@/components/ui/button'
@@ -116,6 +117,7 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
             <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
               <Link to={`/recipe/${recipe.id}/cook`}><ChefHat />{t('recipe.start_cooking')}</Link>
             </Button>
+            <AddToPlan recipeId={recipe.id} />
           </div>
 
           {recipe.tags?.length > 0 && (

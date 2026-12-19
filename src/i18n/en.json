@@ -264,7 +264,8 @@
     "not_found": "We couldn't find this recipe.",
     "optional_tag": "optional",
     "all_stores": "Show all {{count}} chains",
-    "fewer_stores": "Show fewer"
+    "fewer_stores": "Show fewer",
+    "meal": "Meal"
   },
   "cook": {
     "title": "Cook mode",
@@ -386,7 +387,9 @@
     "swapped": "Meal swapped",
     "regenerated": "Day regenerated",
     "delete": "Delete plan",
-    "meals_count": "{{count}} meals a day"
+    "meals_count": "{{count}} meals a day",
+    "week_n": "Week {{n}}",
+    "per_day": "{{cost}} per day"
   },
   "footer": {
     "tagline": "AI recipes priced with real Greek supermarket data.",

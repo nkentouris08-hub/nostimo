@@ -33,7 +33,7 @@ node scripts/check-i18n.mjs
 | 4 | Recipe page, cook mode | done |
 | 5 | Shopping list | done (e2e: `scripts/e2e-list.mjs` against `vite preview`) |
 | 6 | Cook with what you have | done |
-| 7 | Favourites, profile, planner | to do |
+| 7 | Favourites, profile, planner | done (e2e: `scripts/e2e-plan.mjs`) |
 
 ## Before going live (pre-deployment checklist)
 
