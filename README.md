@@ -30,8 +30,8 @@ node scripts/check-i18n.mjs
 | 1 | Ingredient catalogue + PosoKanei prices | done (173 ingredients, 1,061 real prices) |
 | 2 | AI generation, images, video | done |
 | 3 | Landing, search | done |
-| 4 | Recipe page, cook mode | in progress |
-| 5 | Shopping list | to do |
+| 4 | Recipe page, cook mode | done |
+| 5 | Shopping list | done (e2e: `scripts/e2e-list.mjs` against `vite preview`) |
 | 6 | Cook with what you have | to do |
 | 7 | Favourites, profile, planner | to do |
 

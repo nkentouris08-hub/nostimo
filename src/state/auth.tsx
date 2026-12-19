@@ -53,6 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closeGate: () => setGate(null),
       signOut: async () => {
         await supabase.auth.signOut()
+        // Offline copies of saved lists belong to this account: don't leave them on a shared device.
+        for (const k of Object.keys(localStorage)) if (k.startsWith('nostimo.list')) localStorage.removeItem(k)
       },
     }),
     [user, session, loading, gate, requireUser],
