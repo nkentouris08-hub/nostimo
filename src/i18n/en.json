@@ -394,6 +394,7 @@
   "footer": {
     "tagline": "AI recipes priced with real Greek supermarket data.",
     "made": "A student project.",
-    "data": "Price data: PosoKanei.gov.gr snapshot and AI estimates. Not affiliated with any supermarket."
+    "data": "Price data: PosoKanei.gov.gr snapshot and AI estimates. Not affiliated with any supermarket.",
+    "privacy": "Privacy"
   }
 }

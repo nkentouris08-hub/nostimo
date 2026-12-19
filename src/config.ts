@@ -1,5 +1,7 @@
 // Single source for the product name. Change it here and everywhere follows.
 export const APP_NAME = 'Nostimo'
+// Shown on the privacy page. Empty = the contact line is hidden.
+export const CONTACT_EMAIL = ''
 
 export const DEFAULT_LANG = 'el' as const
 export const LANGS = ['el', 'en'] as const

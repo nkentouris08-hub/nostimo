@@ -40,12 +40,12 @@ node scripts/check-i18n.mjs
 - [ ] **Gemini billing.** Turn on billing for the Gemini API key with a spending cap (about €5) in
       Google AI Studio. The free tier must not serve users in the EU/UK/Switzerland. Remind Nikolas.
 - [ ] Google OAuth: Branding home page + privacy policy links, then Publish app (Audience page)
-- [ ] Privacy page in the app
+- [x] Privacy page in the app (`/privacy`; set `CONTACT_EMAIL` in `src/config.ts` to show a contact line)
 - [ ] Supabase auth `site_url` and redirect URLs set to the Vercel domain (`supabase/config.jsonc`, then `config push`)
-- [ ] PWA icons (`pwa-192.png`, `pwa-512.png`, `apple-touch-icon.png`)
-- [ ] Delete or lock down the `health` edge function
+- [x] PWA icons (`scripts/make-icons.mjs`)
+- [x] Delete the `health` edge function (anyone could spend Gemini quota through it)
 - [ ] Clear test rows from `ai_requests`; keep the 12 demo recipes
-- [ ] RLS test, i18n check, build, screenshots on mobile and desktop
+- [x] RLS test (32/32), i18n check, build, screenshots on mobile and desktop (2026-12-19; rerun after changes)
 
 ## Gotchas
 

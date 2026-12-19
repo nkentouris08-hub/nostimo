@@ -20,6 +20,7 @@ const CookMode = lazy(() => import('@/pages/CookMode'))
 const CookWithPage = lazy(() => import('@/pages/CookWithPage'))
 const ShoppingListPage = lazy(() => import('@/pages/ShoppingListPage'))
 const SavedListPage = lazy(() => import('@/pages/SavedListPage'))
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'))
 const FavouritesPage = lazy(() => import('@/pages/FavouritesPage'))
 const PlannerPage = lazy(() => import('@/pages/PlannerPage'))
 const PlanPage = lazy(() => import('@/pages/PlanPage'))
@@ -82,6 +83,7 @@ export default function App() {
                   <Route path="/cook-with" element={<CookWithPage />} />
                   <Route path="/list" element={<ShoppingListPage />} />
                   <Route path="/list/:id" element={<SavedListPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
                   <Route path="/favourites" element={<FavouritesPage />} />
                   <Route path="/planner" element={<PlannerPage />} />
                   <Route path="/planner/:id" element={<PlanPage />} />

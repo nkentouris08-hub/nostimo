@@ -25,7 +25,10 @@ export function Footer() {
       </div>
       <div className="container-page flex flex-wrap justify-between gap-2 border-t py-5 text-xs text-muted-foreground">
         <span>© {new Date().getFullYear()} {APP_NAME}</span>
-        <span>{t('footer.made')}</span>
+        <span className="flex gap-4">
+          <Link to="/privacy" className="hover:text-foreground">{t('footer.privacy')}</Link>
+          <span>{t('footer.made')}</span>
+        </span>
       </div>
     </footer>
   )
