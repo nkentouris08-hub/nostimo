@@ -16,11 +16,16 @@ export function filtersFromParams(p: URLSearchParams): SearchFilters | null {
     max_minutes: Number(p.get('time')) || null,
     cuisine: p.get('cuisine') || null,
     have: list(p.get('have')),
+    dish: p.get('dish')?.trim().slice(0, 60) || null,
   }
 }
 
 export function filtersToParams(f: SearchFilters): URLSearchParams {
-  const p = new URLSearchParams({ budget: String(f.budget), occasion: f.occasion, people: String(f.people) })
+  const p = new URLSearchParams()
+  if (f.dish?.trim()) p.set('dish', f.dish.trim())
+  p.set('budget', String(f.budget))
+  p.set('occasion', f.occasion)
+  p.set('people', String(f.people))
   if (f.diets?.length) p.set('diet', f.diets.join(','))
   if (f.exclusions?.length) p.set('avoid', f.exclusions.join(','))
   if (f.max_minutes) p.set('time', String(f.max_minutes))

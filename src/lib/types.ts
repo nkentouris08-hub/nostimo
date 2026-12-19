@@ -78,6 +78,7 @@ export interface SearchFilters {
   cuisine?: string | null
   have?: string[]
   mode?: 'search' | 'have'
+  dish?: string | null
 }
 
 export interface GenerateResponse {

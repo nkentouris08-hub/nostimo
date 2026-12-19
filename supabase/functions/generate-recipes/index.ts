@@ -37,7 +37,19 @@ function normalise(body: Record<string, unknown>): Filters {
     max_minutes: max >= 10 && max <= 240 ? Math.round(max) : null,
     cuisine: CUISINES.includes(String(f.cuisine)) ? String(f.cuisine) : null,
     have: words(f.have, 25),
+    dish: mode === 'search' ? dishName(f.dish) : null,
   }
+}
+
+// Free text from the user: one line, no quotes or brackets, short. Lowercased so the cache key is stable.
+function dishName(v: unknown) {
+  const s = String(v ?? '')
+    .replace(/[\u0000-\u001f"'`<>{}\[\]\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .slice(0, 60)
+  return s.length >= 2 ? s : null
 }
 
 serve(async (req) => {

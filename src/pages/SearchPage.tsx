@@ -114,7 +114,9 @@ export default function SearchPage() {
 
       {filters && (q.isFetching || q.data) && (
         <header className="mt-10">
-          <h1 className="text-2xl font-semibold sm:text-3xl">{t('search.results_title')}</h1>
+          <h1 className="text-2xl font-semibold sm:text-3xl">
+            {filters.dish ? t('search.results_title_dish', { dish: filters.dish.charAt(0).toLocaleUpperCase() + filters.dish.slice(1) }) : t('search.results_title')}
+          </h1>
           <p className="mt-1 text-muted-foreground">
             {t('search.results_sub', { budget: filters.budget, people: t('common.people', { count: filters.people }), occasion: t(`occasions.${filters.occasion}`).toLowerCase() })}
           </p>

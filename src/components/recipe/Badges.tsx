@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { CostTier } from '@/config'
@@ -42,10 +43,18 @@ export function PriceLabel({ source, date, className }: { source: PriceSource; d
 export function TierBadge({ tier, className, compact }: { tier: CostTier; className?: string; compact?: boolean }) {
   const { t } = useTranslation()
   const n = tier === 'low' ? 1 : tier === 'medium' ? 2 : 3
+  const top = tier === 'high' && !compact // the receipt's plain € marks stay plain
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 text-xs font-medium backdrop-blur', className)}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium backdrop-blur',
+        top ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'bg-background/90',
+        className,
+      )}
+    >
+      {top && <Sparkles className="size-3.5" />}
       <span className="tracking-tight">
-        <span className="text-primary">{'€'.repeat(n)}</span>
+        <span className={top ? undefined : 'text-primary'}>{'€'.repeat(n)}</span>
         <span className="text-muted-foreground/40">{'€'.repeat(3 - n)}</span>
       </span>
       {compact ? <span className="sr-only">{t(`tiers.${tier}`)}</span> : t(`tiers.${tier}`)}

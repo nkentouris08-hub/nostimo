@@ -74,7 +74,7 @@
   "tiers": {
     "low": "Budget",
     "medium": "Mid",
-    "high": "Treat",
+    "high": "Gourmet",
     "low_desc": "Fewer, simpler ingredients",
     "medium_desc": "A bit more going on",
     "high_desc": "More and better ingredients"
@@ -158,12 +158,12 @@
   "landing": {
     "hero_kicker": "Real Greek supermarket prices",
     "hero_title": "Tell us your budget. We'll tell you what to cook.",
-    "hero_sub": "Three AI recipes for every search, a cheap one, a mid one and a treat, priced with real data from Greek supermarkets.",
+    "hero_sub": "Three AI recipes for every search, a cheap one, a mid one and a gourmet one, priced with real data from Greek supermarkets.",
     "how_title": "How it works",
     "how_1_title": "Set the basics",
     "how_1_body": "Your budget in euros, the occasion and how many people are eating.",
     "how_2_title": "Get three options",
-    "how_2_body": "Budget, mid and treat. Same request, all inside your filters, each with calories and cost per person.",
+    "how_2_body": "Budget, mid and gourmet. Same request, all inside your filters, each with calories and cost per person.",
     "how_3_title": "Shop the cheapest way",
     "how_3_body": "One shopping list for everything you picked, compared across the big chains.",
     "features_title": "What makes it different",
@@ -193,7 +193,7 @@
     "receipt_foot": "Priced for the amounts used",
     "receipt_thanks": "Kali orexi",
     "tiers_title": "Same budget, three ways to spend it",
-    "tiers_sub": "Every search gives you a cheap one, a middle one and a treat. All inside your filters.",
+    "tiers_sub": "Every search gives you a cheap one, a middle one and a gourmet one. Search a specific dish, like carbonara, and you get three versions of it.",
     "stores_kicker": "Shopping list",
     "cook_kicker": "Cook mode",
     "start": "Try a search"
@@ -205,6 +205,10 @@
     "people": "People",
     "submit": "Find recipes",
     "results_title": "Three ways to cook it",
+    "results_title_dish": "{{dish}}, three ways",
+    "dish": "What are you craving?",
+    "dish_placeholder": "e.g. carbonara (optional)",
+    "dish_clear": "Clear dish",
     "results_sub": "{{budget}} € for {{people}}, {{occasion}}",
     "filters": "Filters",
     "more_filters": "More filters",
