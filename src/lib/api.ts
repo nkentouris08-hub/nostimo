@@ -38,12 +38,23 @@ export async function fetchRecipes(ids: string[]): Promise<RecipeFull[]> {
 }
 
 // Hero images are drawn in the background after generation. Poll their URLs until all are there (max ~90 s).
+// Asks the server to redraw hero pictures that are still missing (say, after the free image quota ran out).
+// Once per recipe per session: the server also keeps a cooldown, this just avoids pointless calls.
+const askedForImage = new Set<string>()
+export function retryHeroImages(ids: string[]) {
+  const fresh = [...new Set(ids)].filter((id) => !askedForImage.has(id)).slice(0, 36)
+  fresh.forEach((id) => askedForImage.add(id))
+  // The server takes 6 per call (its CPU budget), so a month plan goes out as a few small requests.
+  for (let i = 0; i < fresh.length; i += 6) callFunction('step-image', { recipe_ids: fresh.slice(i, i + 6) }).catch(() => {})
+}
+
 export function useHeroImages(ids: string[]) {
   return useQuery({
     queryKey: ['hero-images', ids],
     enabled: ids.length > 0,
     queryFn: async () => {
       const { data } = await supabase.from('recipes').select('id,image_url').in('id', ids)
+      retryHeroImages((data ?? []).filter((r) => !r.image_url).map((r) => r.id as string))
       return Object.fromEntries((data ?? []).map((r) => [r.id, r.image_url as string | null]))
     },
     refetchInterval: (q) => {

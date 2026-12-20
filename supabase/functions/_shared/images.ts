@@ -1,3 +1,4 @@
+import { decodeBase64 } from 'jsr:@std/encoding@1/base64'
 import { admin } from './http.ts'
 
 // IMAGE_PROVIDER=cloudflare (free FLUX schnell, default for the live app) or kie (paid, Nikolas's credits).
@@ -21,7 +22,8 @@ async function cloudflare(prompt: string): Promise<{ bytes: Uint8Array; type: st
   const j = await res.json()
   const b64 = j?.result?.image
   if (!b64) throw new Error('cloudflare: no image')
-  return { bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), type: 'image/jpeg' }
+  // decodeBase64, not atob + charCodeAt: the slow way eats the function's CPU budget after a dozen pictures.
+  return { bytes: decodeBase64(b64), type: 'image/jpeg' }
 }
 
 async function kie(prompt: string, aspect: string): Promise<{ bytes: Uint8Array; type: string }> {
@@ -81,7 +83,8 @@ export async function ensureRecipeImage(recipeId: string) {
     await admin.from('recipes').update({ image_url: url }).eq('id', recipeId)
   } catch (e) {
     console.error('hero image', recipeId, (e as Error).message)
-    await admin.from('recipes').update({ image_claimed_at: null }).eq('id', recipeId)
+    // Keep the claim fresh: it doubles as a 2 minute cooldown, so page loads can't hammer a failing provider.
+    await admin.from('recipes').update({ image_claimed_at: new Date().toISOString() }).eq('id', recipeId)
   }
 }
 

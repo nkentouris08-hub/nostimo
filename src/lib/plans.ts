@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { MealSlot } from '@/config'
+import { retryHeroImages } from '@/lib/api'
 import { supabase } from '@/lib/supabase'
 
 export interface PlanRecipe {
@@ -59,7 +60,11 @@ export async function fetchPlan(id: string): Promise<Plan | null> {
 export function usePlan(id: string | undefined) {
   return useQuery({
     queryKey: ['plan', id],
-    queryFn: () => fetchPlan(id!),
+    queryFn: async () => {
+      const plan = await fetchPlan(id!)
+      if (plan) retryHeroImages(plan.entries.filter((e) => !e.recipe.image_url).map((e) => e.recipe.id))
+      return plan
+    },
     enabled: Boolean(id),
     // Fresh plans get their pictures drawn in the background: look again for about two minutes.
     refetchInterval: (q) => (q.state.data?.entries.some((e) => !e.recipe.image_url) && q.state.dataUpdateCount < 24 ? 5000 : false),

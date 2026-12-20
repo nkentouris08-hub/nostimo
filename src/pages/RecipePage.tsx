@@ -10,7 +10,7 @@ import { CookThisButton, SaveButton } from '@/components/recipe/CardActions'
 import { RecipeImage } from '@/components/recipe/RecipeImage'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useRecipe, useStorePrices, useVideo } from '@/lib/api'
+import { useHeroImages, useRecipe, useStorePrices, useVideo } from '@/lib/api'
 import { eur, num, qty } from '@/lib/format'
 import { storeTotals } from '@/lib/stores'
 import { supabase } from '@/lib/supabase'
@@ -48,6 +48,10 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
     if (inSel && inSel.servings !== servings) sel.setServings(recipe.id, servings)
   }, [servings, inSel, sel, recipe.id])
 
+  // A recipe whose picture failed earlier gets it redrawn now; poll until it lands.
+  const heroImg = useHeroImages(recipe.image_url ? [] : [recipe.id])
+  const heroSrc = recipe.image_url ?? heroImg.data?.[recipe.id] ?? null
+
   const lines = recipe.recipe_ingredients
   const total = recipe.total_cost * factor
   const source = totalSource(lines)
@@ -73,7 +77,7 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
       {/* Header */}
       <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-start">
         <div className="relative overflow-hidden rounded-[1.75rem]">
-          <RecipeImage src={recipe.image_url} alt={recipe.title} className="aspect-[4/3] w-full" />
+          <RecipeImage src={heroSrc} alt={recipe.title} className="aspect-[4/3] w-full" />
           <TierBadge tier={recipe.cost_tier} className="absolute left-4 top-4" />
         </div>
 
