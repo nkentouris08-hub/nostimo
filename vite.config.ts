@@ -10,10 +10,10 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icons/*'],
       manifest: {
-        name: 'Nostimo',
-        short_name: 'Nostimo',
+        name: 'nóstimo',
+        short_name: 'nóstimo',
         description: 'Recipes on a Greek supermarket budget',
         lang: 'el',
         theme_color: '#fefaf1',
@@ -21,9 +21,9 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         icons: [
-          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icons/tomato-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/tomato-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/tomato-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

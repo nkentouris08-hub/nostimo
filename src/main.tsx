@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { APP_NAME } from './config'
+import { APP_TITLE } from './config'
 import i18n from './i18n'
 import './index.css'
 import App from './App.tsx'
 
-document.title = `${APP_NAME}`
+document.title = APP_TITLE
 // Screen readers and hyphenation follow the page language.
 const syncLang = (l: string) => (document.documentElement.lang = l === 'en' ? 'en' : 'el')
 syncLang(i18n.resolvedLanguage ?? 'el')

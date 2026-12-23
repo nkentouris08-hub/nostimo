@@ -1,5 +1,7 @@
 // Single source for the product name. Change it here and everywhere follows.
 export const APP_NAME = 'Nostimo'
+// The name as the wordmark writes it: browser tab, home screen, link previews.
+export const APP_TITLE = 'nóstimo'
 // Shown on the privacy page. Empty = the contact line is hidden.
 export const CONTACT_EMAIL = ''
 

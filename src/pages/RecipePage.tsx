@@ -11,6 +11,7 @@ import { RecipeImage } from '@/components/recipe/RecipeImage'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { APP_TITLE } from '@/config'
 import { useHeroImages, useRecipe, useStorePrices, useVideo } from '@/lib/api'
 import { eur, num, qty, shortDate } from '@/lib/format'
 import { storeName, storeTotals } from '@/lib/stores'
@@ -62,9 +63,9 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
   const [allStores, setAllStores] = useState(false)
 
   useEffect(() => {
-    document.title = `${recipe.title} · Nostimo`
+    document.title = `${recipe.title} · ${APP_TITLE}`
     return () => {
-      document.title = 'Nostimo'
+      document.title = APP_TITLE
     }
   }, [recipe.title])
 
