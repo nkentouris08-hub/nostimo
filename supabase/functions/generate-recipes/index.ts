@@ -5,7 +5,7 @@ import { admin, callerUser, fail, HttpError, json, serve, sha256 } from '../_sha
 import { ensureRecipeImage } from '../_shared/images.ts'
 import { useAiRequest } from '../_shared/limits.ts'
 import { findIngredient, loadCatalogue, norm } from '../_shared/pricing.ts'
-import { type AiRecipe, type Filters, type Lang, loadGroup, recipeSchema, searchPrompt, storeRecipe, systemPrompt } from '../_shared/recipes.ts'
+import { type AiRecipe, type Filters, type Lang, loadGroup, recipeSchema, searchPrompt, spreadProblems, storeRecipe, systemPrompt, tierRepairPrompt } from '../_shared/recipes.ts'
 
 const OCCASIONS = ['everyday', 'date_night', 'family_dinner', 'party', 'student', 'festive', 'quick_lunch']
 const DIETS = ['vegetarian', 'vegan', 'nistisimo', 'gluten_free', 'lactose_free']
@@ -52,11 +52,16 @@ function dishName(v: unknown) {
   return s.length >= 2 ? s : null
 }
 
+async function costsOf(ids: string[]) {
+  const { data } = await admin.from('recipes').select('id,total_cost').in('id', ids)
+  return (data ?? []).map((c) => ({ id: c.id as string, cost: Number(c.total_cost) })).sort((a, b) => a.cost - b.cost)
+}
+
 serve(async (req) => {
   const body = await req.json().catch(() => ({}))
   const lang: Lang = body.lang === 'en' ? 'en' : 'el'
   const filters = normalise(body)
-  const key = await sha256(JSON.stringify({ v: 1, lang, ...filters }))
+  const key = await sha256(JSON.stringify({ v: 2, lang, ...filters }))
 
   const cat = await loadCatalogue()
   const haveIds = filters.have.map((h) => findIngredient(cat, null, h)?.id).filter(Boolean)
@@ -71,8 +76,9 @@ serve(async (req) => {
   const user = await callerUser(req)
   await useAiRequest(req, user, filters.mode === 'have' ? 'cook_with' : 'search')
 
+  const system = systemPrompt(cat, lang)
   const out = await geminiJSON<{ recipes: AiRecipe[] }>({
-    system: systemPrompt(cat, lang),
+    system,
     prompt: searchPrompt(filters),
     schema: { type: 'object', properties: { recipes: { type: 'array', items: recipeSchema } }, required: ['recipes'] },
     temperature: 0.9,
@@ -87,9 +93,48 @@ serve(async (req) => {
     ids.push(await storeRecipe(cat, r, { groupId, lang, occasion: filters.occasion, filters: { ...filters } }))
   }
 
+  // The three prices must be far apart (a rule, not a hope): fix a tier that came out too close, once.
+  let sorted = await costsOf(ids)
+  if (filters.mode === 'search' && sorted.length === 3) {
+    const [lo, me, hi] = sorted
+    const costs = { low: lo.cost, medium: me.cost, high: hi.cost }
+    const bad = spreadProblems(filters.budget, lo.cost, me.cost, hi.cost)
+    if (bad.length) {
+      await Promise.all(
+        bad.map(async (tier) => {
+          try {
+            const fix = await geminiJSON<{ recipe: AiRecipe }>({
+              system,
+              prompt: tierRepairPrompt(filters, tier, costs),
+              schema: { type: 'object', properties: { recipe: recipeSchema }, required: ['recipe'] },
+              temperature: 0.8,
+              maxTokens: 6000,
+              deadline: 40_000,
+            })
+            const r = fix.recipe
+            if (!r?.title || !r.ingredients?.length || !r.steps?.length) return
+            r.servings = filters.people
+            r.cost_tier = tier
+            const newId = await storeRecipe(cat, r, { groupId, lang, occasion: filters.occasion, filters: { ...filters } })
+            const [{ cost }] = await costsOf([newId])
+            const old = tier === 'high' ? hi : me
+            // Keep the replacement only if it actually widens the gap.
+            const better = tier === 'high' ? cost > old.cost && cost <= filters.budget * 1.1 : cost >= 1.5 * lo.cost && cost > old.cost
+            const drop = better ? old.id : newId
+            console.log('spread candidate', tier, old.cost, '->', cost, better ? 'kept' : 'dropped')
+            if (better) ids[ids.indexOf(old.id)] = newId
+            await admin.from('recipes').delete().eq('id', drop)
+          } catch (e) {
+            console.error('spread repair', tier, (e as Error).message)
+          }
+        }),
+      )
+      sorted = await costsOf(ids)
+      console.log('spread repair', JSON.stringify(costs), '->', JSON.stringify(sorted.map((s) => s.cost)))
+    }
+  }
+
   // Tiers follow the real computed cost, cheapest first, whatever the AI labelled them.
-  const { data: costs } = await admin.from('recipes').select('id,total_cost').in('id', ids)
-  const sorted = (costs ?? []).sort((a, b) => Number(a.total_cost) - Number(b.total_cost))
   await Promise.all(sorted.map((c, i) => admin.from('recipes').update({ cost_tier: ['low', 'medium', 'high'][i] }).eq('id', c.id)))
 
   await admin.from('search_cache').upsert({ key, generation_group_id: groupId, filters: { lang, ...filters } })

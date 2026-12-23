@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useStorePrices } from '@/lib/api'
 import { eur, qty } from '@/lib/format'
 import { byCategory, type ListLine, type Suggestion } from '@/lib/list'
-import { storeTotals } from '@/lib/stores'
+import { storeName, storeTotals } from '@/lib/stores'
 import { cn } from '@/lib/utils'
 
 export function BudgetBar({ total, budget }: { total: number; budget: number | null }) {
@@ -76,7 +76,7 @@ export function StoreCompare({ lines }: { lines: ListLine[] }) {
           <li key={s.store}>
             <div className="flex items-baseline justify-between gap-2 text-sm">
               <span className={cn('font-medium', i === 0 && 'text-success')}>
-                {s.name}
+                {storeName(s.store)}
                 {i === 0 && <span className="ml-2 rounded-full bg-success px-2 py-0.5 text-[11px] text-white">{t('recipe.cheapest')}</span>}
               </span>
               <span className="font-semibold tabular-nums">{eur(s.total)}</span>

@@ -15,6 +15,7 @@ import { generateRecipes, useHeroImages } from '@/lib/api'
 import { filtersFromParams, filtersToParams } from '@/lib/searchParams'
 import { AiLimitError } from '@/lib/supabase'
 import type { RecipeFull, SearchFilters } from '@/lib/types'
+import { useLocalised } from '@/lib/translate'
 import { useAuth } from '@/state/auth'
 
 const sorters: Record<Sort, (a: RecipeFull, b: RecipeFull) => number> = {
@@ -30,7 +31,7 @@ function extrasOf(f: SearchFilters | null): ExtraFilters {
 }
 
 export default function SearchPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { user, openGate } = useAuth()
@@ -38,14 +39,14 @@ export default function SearchPage() {
   const [sort, setSort] = useState<Sort>('cheapest')
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ExtraFilters>(() => extrasOf(filters))
-  const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'el'
 
   const go = (core: CoreSearch, extras: ExtraFilters) => {
     navigate(`/search?${filtersToParams({ ...core, ...extras })}`)
   }
 
   const q = useQuery({
-    queryKey: ['generate', lang, params.toString()],
+    // No language in the key: switching language translates these same three recipes instead of searching again.
+    queryKey: ['generate', params.toString()],
     enabled: Boolean(filters),
     queryFn: () => generateRecipes(filters!),
     staleTime: Infinity,
@@ -59,7 +60,9 @@ export default function SearchPage() {
     if (limited) openGate('limit')
   }, [limited, openGate])
 
-  const recipes = useMemo(() => [...(q.data?.recipes ?? [])].sort(sorters[sort]), [q.data, sort])
+  const raw = useMemo(() => q.data?.recipes ?? [], [q.data])
+  const { items: shown } = useLocalised(raw)
+  const recipes = useMemo(() => [...shown].sort(sorters[sort]), [shown, sort])
   const ids = useMemo(() => recipes.map((r) => r.id), [recipes])
   const missingImages = recipes.some((r) => !r.image_url)
   const images = useHeroImages(missingImages ? ids : [])

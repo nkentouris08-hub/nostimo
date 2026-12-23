@@ -69,8 +69,14 @@ export async function loadCatalogue(force = false): Promise<Catalogue> {
 }
 
 // Compact list for the AI prompt: "key: english / greek".
+// One line per catalogue item, with its unit price, so the model can aim at a euro target per tier.
 export function catalogueForPrompt(cat: Catalogue) {
-  return [...cat.byKey.values()].map((i) => `${i.key}: ${i.name_en} / ${i.name_el} (${i.unit})`).join('\n')
+  return [...cat.byKey.values()]
+    .map((i) => {
+      const p = unitPrice(cat, i.id)
+      return `${i.key}: ${i.name_en} / ${i.name_el} (${p ? `€${p.price.toFixed(2)}/${i.unit}` : i.unit})`
+    })
+    .join('\n')
 }
 
 export function findIngredient(cat: Catalogue, key?: string | null, name?: string | null): Ingredient | null {

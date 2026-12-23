@@ -7,6 +7,7 @@ import { CardActions } from '@/components/recipe/CardActions'
 import { RecipeCard, RecipeCardSkeleton } from '@/components/recipe/RecipeCard'
 import { Button } from '@/components/ui/button'
 import { FULL_SELECT, sortParts } from '@/lib/api'
+import { currentLang, localise } from '@/lib/translate'
 import { supabase } from '@/lib/supabase'
 import type { RecipeFull } from '@/lib/types'
 import { useAuth } from '@/state/auth'
@@ -15,12 +16,13 @@ function Favourites() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const q = useQuery({
-    queryKey: ['favourites', user?.id],
+    queryKey: ['favourites', user?.id, currentLang()],
     queryFn: async () => {
       const { data, error } = await supabase.from('favorites').select(`created_at, recipes(${FULL_SELECT})`).order('created_at', { ascending: false })
       if (error) throw error
-      return (data ?? []).map((f) => f.recipes as unknown as RecipeFull).filter(Boolean).map(sortParts)
+      return localise((data ?? []).map((f) => f.recipes as unknown as RecipeFull).filter(Boolean).map(sortParts))
     },
+    placeholderData: (prev) => prev,
   })
   return (
     <div className="container-page pb-28 pt-6 sm:pt-10">

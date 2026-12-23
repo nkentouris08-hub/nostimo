@@ -51,16 +51,16 @@ export type Category = (typeof CATEGORIES)[number]
 
 // Chains we compare. Keys match the PosoKanei seed and the price_snapshots.store column.
 export const STORES = [
-  { key: 'sklavenitis', name: 'Σκλαβενίτης' },
-  { key: 'ab', name: 'ΑΒ Βασιλόπουλος' },
-  { key: 'masoutis', name: 'Μασούτης' },
-  { key: 'lidl', name: 'Lidl' },
-  { key: 'mymarket', name: 'My Market' },
-  { key: 'kritikos', name: 'Κρητικός' },
-  { key: 'galaxias', name: 'Γαλαξίας' },
-  { key: 'chalkiadakis', name: 'Χαλκιαδάκης' },
-  { key: 'synka', name: 'ΣΥΝ.ΚΑ' },
-  { key: 'marketin', name: 'Market In' },
-  { key: 'bazaar', name: 'Bazaar' },
+  { key: 'sklavenitis', name: 'Σκλαβενίτης', name_en: 'Sklavenitis' },
+  { key: 'ab', name: 'ΑΒ Βασιλόπουλος', name_en: 'AB Vassilopoulos' },
+  { key: 'masoutis', name: 'Μασούτης', name_en: 'Masoutis' },
+  { key: 'lidl', name: 'Lidl', name_en: 'Lidl' },
+  { key: 'mymarket', name: 'My Market', name_en: 'My Market' },
+  { key: 'kritikos', name: 'Κρητικός', name_en: 'Kritikos' },
+  { key: 'galaxias', name: 'Γαλαξίας', name_en: 'Galaxias' },
+  { key: 'chalkiadakis', name: 'Χαλκιαδάκης', name_en: 'Chalkiadakis' },
+  { key: 'synka', name: 'ΣΥΝ.ΚΑ', name_en: 'SYN.KA' },
+  { key: 'marketin', name: 'Market In', name_en: 'Market In' },
+  { key: 'bazaar', name: 'Bazaar', name_en: 'Bazaar' },
 ] as const
 export type StoreKey = (typeof STORES)[number]['key']

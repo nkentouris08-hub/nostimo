@@ -1,4 +1,5 @@
 import { STORES, type StoreKey } from '@/config'
+import i18n from '@/i18n'
 import type { StorePrice } from '@/lib/types'
 
 export interface PricedLine {
@@ -17,6 +18,13 @@ export interface StoreTotal {
 
 // Same rule as the server: a line uses the store's real price when it has one, else its own estimate.
 // Only stores with at least one real price are listed, cheapest first.
+// Chain name in the current language. Read at render time, so a language switch shows it straight away.
+export function storeName(key: string) {
+  const s = STORES.find((x) => x.key === key)
+  if (!s) return key
+  return i18n.resolvedLanguage === 'en' ? s.name_en : s.name
+}
+
 export function storeTotals(lines: PricedLine[], prices: StorePrice[], factor = 1): StoreTotal[] {
   const by = new Map<string, Map<string, number>>()
   for (const p of prices) {

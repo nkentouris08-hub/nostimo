@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { eur } from '@/lib/format'
 import type { RecipeFull } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { AiBadge, PriceLabel, TierBadge, totalSource } from './Badges'
+import { PriceLabel, TierBadge, totalSource } from './Badges'
 import { RecipeImage } from './RecipeImage'
 
 export function RecipeCard({
@@ -32,7 +32,6 @@ export function RecipeCard({
         <TierBadge tier={recipe.cost_tier} className="absolute left-3 top-3" />
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-5">
-        <AiBadge className="self-start" />
         <h3 className="text-lg font-semibold leading-snug">
           <Link to={`/recipe/${recipe.id}`} className="hover:text-primary">{recipe.title}</Link>
         </h3>

@@ -14,16 +14,16 @@ export default defineConfig({
       manifest: {
         name: 'Nostimo',
         short_name: 'Nostimo',
-        description: 'AI recipes on a Greek supermarket budget',
+        description: 'Recipes on a Greek supermarket budget',
         lang: 'el',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        theme_color: '#fefaf1',
+        background_color: '#fefaf1',
         display: 'standalone',
         start_url: '/',
         icons: [
           { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

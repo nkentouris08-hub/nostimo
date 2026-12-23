@@ -23,14 +23,14 @@ export function CookThisButton({ recipe, imageUrl, servings, className, size = '
   )
 }
 
-export function SaveButton({ recipeId, withLabel, className, size }: { recipeId: string; withLabel?: boolean; className?: string; size?: 'default' | 'lg' }) {
+export function SaveButton({ recipeId, withLabel, className, size, variant = 'outline' }: { recipeId: string; withLabel?: boolean; className?: string; size?: 'default' | 'lg'; variant?: 'outline' | 'ghost' }) {
   const { t } = useTranslation()
   const { data: favs } = useFavouriteIds()
   const toggle = useToggleFavourite()
   const on = favs?.has(recipeId) ?? false
   return (
     <Button
-      variant="outline"
+      variant={variant}
       size={withLabel ? size ?? 'default' : size === 'lg' ? 'icon-lg' : 'icon'}
       onClick={() => toggle(recipeId, on)}
       aria-pressed={on}

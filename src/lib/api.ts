@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import i18n from '@/i18n'
 import type { GenerateResponse, RecipeFull, SearchFilters, StorePrice } from '@/lib/types'
 import { callFunction, supabase } from '@/lib/supabase'
+import { currentLang, localise } from '@/lib/translate'
 
 export const FULL_SELECT =
   '*, recipe_ingredients(id,ingredient_id,name,quantity,unit,quantity_canonical,optional,category,est_price,price_source,price_date,position), recipe_steps(id,position,text,image_url)'
@@ -23,18 +24,26 @@ export async function generateRecipes(filters: SearchFilters): Promise<GenerateR
 export async function fetchRecipe(id: string): Promise<RecipeFull | null> {
   const { data, error } = await supabase.from('recipes').select(FULL_SELECT).eq('id', id).maybeSingle()
   if (error) throw error
-  return data ? sortParts(data as RecipeFull) : null
+  if (!data) return null
+  const [r] = await localise([sortParts(data as RecipeFull)])
+  return r
 }
 
 export function useRecipe(id: string | undefined) {
-  return useQuery({ queryKey: ['recipe', id], queryFn: () => fetchRecipe(id!), enabled: Boolean(id) })
+  return useQuery({
+    queryKey: ['recipe', id, currentLang()],
+    queryFn: () => fetchRecipe(id!),
+    enabled: Boolean(id),
+    // On a language switch, keep showing this recipe while its translation loads.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === id ? prev : undefined),
+  })
 }
 
 export async function fetchRecipes(ids: string[]): Promise<RecipeFull[]> {
   if (!ids.length) return []
   const { data, error } = await supabase.from('recipes').select(FULL_SELECT).in('id', ids)
   if (error) throw error
-  return (data as RecipeFull[]).map(sortParts)
+  return localise((data as RecipeFull[]).map(sortParts))
 }
 
 // Hero images are drawn in the background after generation. Poll their URLs until all are there (max ~90 s).

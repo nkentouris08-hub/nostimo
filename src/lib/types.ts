@@ -52,6 +52,8 @@ export interface Recipe {
   video_checked_at: string | null
   rating_avg: number | null
   rating_count: number
+  // Translations into the other app language, made on first view (see lib/translate.ts).
+  i18n?: Partial<Record<'el' | 'en', import('@/lib/translate').Overlay>> | null
   created_at: string
 }
 

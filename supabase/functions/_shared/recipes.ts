@@ -42,7 +42,7 @@ export const recipeSchema = {
       required: ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'],
     },
     ingredients: { type: 'array', items: ingredientSchema },
-    steps: { type: 'array', items: { type: 'string' }, description: '4 to 8 steps, 2-3 sentences each' },
+    steps: { type: 'array', items: { type: 'string' }, description: '4 to 8 steps, 2-3 short sentences each, talking straight to the cook' },
     image_prompt: { type: 'string', description: 'English, one sentence describing the finished plated dish for a food photo' },
     step_image_prompts: { type: 'array', items: { type: 'string' }, description: 'English, one short visual description per step, same order as steps' },
     total_cost_eur: { type: 'number' },
@@ -90,12 +90,13 @@ export function systemPrompt(cat: Catalogue, lang: Lang) {
 
 Hard rules:
 - Write every human-readable field (title, description, ingredient "name", steps, tags) in ${LANG_NAME[lang]}. Always also give name_en and name_el for each ingredient.
-- Each step is 2 to 3 short sentences MAXIMUM. Imperative, concrete, no filler, no numbering inside the text.
+- Each step is 2 to 3 short sentences MAXIMUM, no numbering inside the text.
+- Steps talk straight to the cook, casual and direct, like a friend next to them in the kitchen: second person singular, imperative ("Ρίξε", "Βάλε", "Ανακάτεψε", "Μην το παρατήσεις"; in English "Throw in", "Give it a stir"). No formal plural, no passive voice, no textbook phrasing. Add a quick sensory cue where it helps ("until it smells nutty", "μέχρι να ροδίσει").
 - Nutrition is PER SERVING and realistic for the quantities you list.
 - Quantities are for the requested number of servings. Unit "g" means grams and "ml" millilitres: 1.2 kg of chicken is quantity 1200, unit "g". Never write kilograms or litres as small numbers. "grams" is the weight (or ml) of the whole line.
 - Every recipe has 4 to 7 steps. Cover the whole method (prep, cooking, finishing, serving).
 - Ingredient counts: low tier 5 to 8 ingredients, medium 7 to 11, high 9 to 14 (salt, pepper and water don't count).
-- Prices are realistic late-2026 Greek supermarket prices. est_price_eur is the cost of the amount used (prorated, not the whole pack).
+- Prices are realistic late-2026 Greek supermarket prices. The catalogue shows the unit price we will charge; use it to hit each tier's euro target. est_price_eur is the cost of the amount used (prorated, not the whole pack).
 - Use the catalogue key below whenever the ingredient is in it. Only invent new_<snake_case> keys for things not in the catalogue.
 - Respect every dietary filter strictly. "nistisimo" means Greek Orthodox fasting: no meat, fish with backbone, dairy, eggs (seafood like shrimp, squid, octopus, mussels is allowed; olive oil allowed).
 - Never include anything from the user's exclusion/allergy list, not even as optional.
@@ -122,10 +123,12 @@ export function searchPrompt(f: Filters) {
   const lines = [
     `Create THREE different recipes for the same request: one low-cost, one medium-cost and one high-cost.`,
     `- Total budget: ${f.budget} EUR for ${f.people} people (${r2(f.budget / f.people)} EUR per person). All three should aim to fit the budget; the low one must clearly fit.`,
-    `- The higher the tier, the more ingredients and the better their quality (low: few simple staples; medium: a bit richer; high: more and better ingredients, still within budget if possible).`,
-    f.dish
+    `- The higher the tier, the more ingredients and the better their quality (low: few simple staples; medium: a bit richer; high: premium ingredients and extras).`,
+    f.mode === 'have'
       ? `- Target total cost: low about 40-60% of the budget, medium about 65-85%, high about 85-100%.`
-      : `- Target total cost: low about 40-60% of the budget, medium about 65-85%, high about 85-100%. Make them three clearly different dishes.`,
+      : `- The three prices must be far apart. Target total cost: low about €${r2(f.budget * TIER_TARGET.low)} (20-40% of the budget), medium about €${r2(f.budget * TIER_TARGET.medium)} (50-70%), high about €${r2(f.budget * TIER_TARGET.high)} (85-100%). Medium must cost at least 1.5x low and high at least 1.4x medium. Add up the line prices before you answer.`,
+    ...(f.mode === 'have' ? [] : [`- If the high dish can't reach its target on its own, upgrade every ingredient to its premium version and add a matching extra that belongs in the same recipe (a side salad, a starter like burrata, artisan bread, a simple dessert).`]),
+    ...(f.dish ? [] : [`- Make them three clearly different dishes.`]),
     `- Occasion: ${f.occasion}.`,
     `- Servings: ${f.people}.`,
   ]
@@ -144,6 +147,28 @@ export function searchPrompt(f: Filters) {
   else if (f.have.length) lines.push(`- Try to use these ingredients the user already has: ${f.have.join(', ')}.`)
   lines.push(`Return JSON: { "recipes": [low, medium, high] }.`)
   return lines.join('\n')
+}
+
+// Where each tier should land, as a share of the budget, and the spread rule the results must pass.
+export const TIER_TARGET = { low: 0.3, medium: 0.6, high: 0.92 } as const
+export function spreadProblems(budget: number, low: number, medium: number, high: number): ('medium' | 'high')[] {
+  const out: ('medium' | 'high')[] = []
+  if (medium < 1.5 * low) out.push('medium')
+  if (high < 1.4 * Math.max(medium, 1.5 * low) || high < 0.7 * budget) out.push('high')
+  return out
+}
+
+/** One replacement recipe for a tier that came out too close to the others in price. */
+export function tierRepairPrompt(f: Filters, tier: 'medium' | 'high', costs: { low: number; medium: number; high: number }) {
+  const target = r2(f.budget * TIER_TARGET[tier])
+  const floor = tier === 'high' ? r2(Math.max(1.4 * Math.max(costs.medium, 1.5 * costs.low), 0.7 * f.budget)) : r2(1.5 * costs.low)
+  const lines = searchPrompt(f).split('\n').filter((l) => !l.startsWith('Create THREE') && !l.startsWith('Return JSON') && !l.includes('three clearly different'))
+  return [
+    `Create ONE ${tier === 'high' ? 'high-cost (gourmet)' : 'medium-cost'} recipe for this request. The previous one was too cheap: the low version costs €${costs.low}, the medium €${costs.medium}, the high €${costs.high}.`,
+    `- This recipe must cost about €${target} in total and never less than €${floor}, using the catalogue prices. Add up the line prices before you answer.`,
+    ...lines.filter((l) => !l.startsWith('- Target total cost') && !l.startsWith('- The three prices')),
+    `Return JSON: { "recipe": { ... } } with cost_tier "${tier}".`,
+  ].join('\n')
 }
 
 // ------------------------------------------------------------------ persist
@@ -174,7 +199,8 @@ export async function storeRecipe(cat: Catalogue, r: AiRecipe, opts: StoreOpts) 
     }
     lines.push({
       ingredient_id: ing?.id ?? null,
-      name: ai.name,
+      // The response-language name, but the model sometimes answers in Greek for an English recipe.
+      name: (opts.lang === 'en' ? ai.name_en : ai.name_el) || ai.name,
       quantity: ai.quantity,
       unit: ai.unit,
       quantity_canonical: canonical != null ? Math.round(canonical * 10000) / 10000 : null,

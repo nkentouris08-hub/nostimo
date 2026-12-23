@@ -1,0 +1,51 @@
+// Usage: node scripts/ui-search.mjs <base-url> <outprefix>
+// Drives the landing search: dish suggestions (keyboard + click) and the people wheel (mouse wheel + drag).
+import { chromium } from 'playwright-core'
+const [base = 'http://localhost:5173', out = 'ui'] = process.argv.slice(2)
+const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
+for (const [name, vp, lang] of [['desktop', { width: 1366, height: 900 }, 'en'], ['mobile', { width: 390, height: 844 }, 'el']]) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: name === 'mobile' })
+  await ctx.addInitScript((l) => localStorage.setItem('nostimo.lang', l), lang)
+  const page = await ctx.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await page.goto(base + '/', { waitUntil: 'networkidle' })
+  const dish = page.locator('input[aria-controls="dish-suggestions"]')
+  await dish.click()
+  await dish.pressSequentially(lang === 'en' ? 'cla' : 'mous', { delay: 40 })
+  await page.waitForTimeout(200)
+  const opts = await page.getByRole('option').allTextContents()
+  console.log(name, 'suggestions:', opts.join(' | '))
+  await page.screenshot({ path: `${out}-${name}-suggest.png` })
+  await dish.press('ArrowDown')
+  await dish.press('Enter')
+  console.log(name, 'picked:', await dish.inputValue(), '| focus on budget:', await page.evaluate(() => document.activeElement?.getAttribute('inputmode') === 'decimal'))
+  await page.getByRole('button', { name: /^(people|άτομα):/i }).click()
+  await page.waitForTimeout(400)
+  const wheel = page.getByRole('spinbutton')
+  const box = await wheel.boundingBox()
+  if (name === 'desktop') {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(600)
+    console.log(name, 'after wheel:', await wheel.getAttribute('aria-valuenow'))
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 82, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(700)
+    console.log(name, 'after drag:', await wheel.getAttribute('aria-valuenow'))
+  } else {
+    await wheel.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(600)
+    console.log(name, 'after 2x down:', await wheel.getAttribute('aria-valuenow'))
+  }
+  await page.screenshot({ path: `${out}-${name}-wheel.png` })
+  await page.getByRole('button', { name: /done|έτοιμο/i }).click()
+  console.log(name, 'field shows:', await page.getByRole('button', { name: /^(people|άτομα):/i }).getAttribute('aria-label'), '|', errors.length ? 'ERRORS ' + errors.join(' ; ') : 'no console errors')
+  await ctx.close()
+}
+await browser.close()

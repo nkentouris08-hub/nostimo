@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { DIETS, MEAL_SLOTS } from '@/config'
 import i18n from '@/i18n'
 import { shortDate } from '@/lib/format'
-import { useMyPlans } from '@/lib/plans'
+import { planTitle, useMyPlans } from '@/lib/plans'
 import { AiLimitError, callFunction } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/state/auth'
@@ -170,7 +170,7 @@ function Planner() {
             {plans.data.map((p) => (
               <li key={p.id}>
                 <Link to={`/planner/${p.id}`} className="lift block rounded-2xl border bg-card px-4 py-3">
-                  <p className="font-medium">{p.title ?? t(`planner.${p.period}`)}</p>
+                  <p className="font-medium">{planTitle(p)}</p>
                   <p className="text-xs text-muted-foreground">
                     {t(`planner.${p.period}`)} · {t('planner.meals_count', { count: p.meals_per_day })} · ≤ {p.max_kcal_per_day} kcal · {shortDate(p.start_date)}
                   </p>

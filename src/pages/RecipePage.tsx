@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ChefHat, Clock, Flame, Minus, Plus, Star, Store, Users } from 'lucide-react'
+import { ArrowLeft, ChefHat, Clock, Flame, MessageSquare, Minus, Plus, Star, Store, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { AiBadge, PriceLabel, TierBadge, totalSource } from '@/components/recipe/Badges'
+import { PriceLabel, TierBadge, totalSource } from '@/components/recipe/Badges'
 import { AddToPlan } from '@/components/recipe/AddToPlan'
 import { CookThisButton, SaveButton } from '@/components/recipe/CardActions'
 import { RecipeImage } from '@/components/recipe/RecipeImage'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
 import { useHeroImages, useRecipe, useStorePrices, useVideo } from '@/lib/api'
-import { eur, num, qty } from '@/lib/format'
-import { storeTotals } from '@/lib/stores'
+import { eur, num, qty, shortDate } from '@/lib/format'
+import { storeName, storeTotals } from '@/lib/stores'
 import { supabase } from '@/lib/supabase'
 import type { RecipeFull } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -82,8 +83,7 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
         </div>
 
         <div>
-          <AiBadge />
-          <h1 className="mt-3 text-balance text-3xl font-semibold leading-tight sm:text-4xl">{recipe.title}</h1>
+          <h1 className="text-balance text-3xl font-semibold leading-tight sm:text-4xl">{recipe.title}</h1>
           {recipe.description && <p className="mt-3 text-lg text-muted-foreground">{recipe.description}</p>}
 
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
@@ -166,7 +166,7 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
                   <li key={s.store} className={cn('flex items-center gap-3 rounded-2xl border px-4 py-3', i === 0 ? 'border-success/50 bg-success/10' : 'bg-card')}>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">
-                        {s.name}
+                        {storeName(s.store)}
                         {i === 0 && <span className="ml-2 rounded-full bg-success px-2 py-0.5 text-[11px] font-medium text-white">{t('recipe.cheapest')}</span>}
                       </p>
                       <p className="text-xs text-muted-foreground">{t('recipe.stores_coverage', { real: s.real, total: s.items })}</p>
@@ -281,12 +281,22 @@ function Rating({ recipeId }: { recipeId: string }) {
   const { user, requireUser } = useAuth()
   const qc = useQueryClient()
   const [hover, setHover] = useState(0)
+  const [asking, setAsking] = useState(false) // the review card, opened right after a rating
+  const [text, setText] = useState('')
   const mine = useQuery({
     queryKey: ['my-rating', recipeId, user?.id],
     enabled: Boolean(user),
     queryFn: async () => {
-      const { data } = await supabase.from('ratings').select('stars').eq('recipe_id', recipeId).maybeSingle()
-      return (data?.stars as number | undefined) ?? 0
+      const { data } = await supabase.from('ratings').select('stars,review').eq('recipe_id', recipeId).maybeSingle()
+      return { stars: (data?.stars as number | undefined) ?? 0, review: (data?.review as string | null | undefined) ?? null }
+    },
+  })
+  const reviews = useQuery({
+    queryKey: ['reviews', recipeId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('recipe_reviews', { rid: recipeId, lim: 20 })
+      if (error) throw error
+      return (data ?? []) as { stars: number; review: string; created_at: string; name: string | null }[]
     },
   })
   const rate = useMutation({
@@ -298,10 +308,27 @@ function Rating({ recipeId }: { recipeId: string }) {
       toast.success(t('recipe.rated'))
       qc.invalidateQueries({ queryKey: ['my-rating', recipeId] })
       qc.invalidateQueries({ queryKey: ['recipe', recipeId] })
+      setText(mine.data?.review ?? '')
+      setAsking(true)
     },
     onError: () => toast.error(t('common.error_generic')),
   })
-  const value = hover || mine.data || 0
+  const sendReview = useMutation({
+    mutationFn: async () => {
+      const review = text.trim().slice(0, 600) || null
+      const { error } = await supabase.from('ratings').update({ review }).eq('user_id', user!.id).eq('recipe_id', recipeId)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success(t('recipe.review_saved'))
+      setAsking(false)
+      qc.invalidateQueries({ queryKey: ['my-rating', recipeId] })
+      qc.invalidateQueries({ queryKey: ['reviews', recipeId] })
+    },
+    onError: () => toast.error(t('common.error_generic')),
+  })
+  const value = hover || mine.data?.stars || 0
+  const list = reviews.data ?? []
   return (
     <section>
       <h2 className="text-lg font-semibold">{t('recipe.rate')}</h2>
@@ -319,6 +346,53 @@ function Rating({ recipeId }: { recipeId: string }) {
           </button>
         ))}
       </div>
+
+      {!asking && mine.data?.stars ? (
+        <button type="button" onClick={() => { setText(mine.data?.review ?? ''); setAsking(true) }} className="mt-2 text-sm font-medium text-primary hover:underline">
+          {mine.data.review ? t('recipe.review_edit') : t('recipe.review_add')}
+        </button>
+      ) : null}
+
+      {asking && (
+        <div className="mt-4 rounded-3xl border bg-terracotta-soft/60 p-5 animate-in fade-in-0 slide-in-from-top-2">
+          <p className="text-lg font-semibold">{t('recipe.review_title')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('recipe.review_sub')}</p>
+          <Textarea
+            autoFocus
+            value={text}
+            maxLength={600}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('recipe.review_placeholder')}
+            className="mt-3 min-h-24 bg-background"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button onClick={() => sendReview.mutate()} disabled={sendReview.isPending || (!text.trim() && !mine.data?.review)}>
+              <MessageSquare />
+              {t('recipe.review_send')}
+            </Button>
+            <Button variant="ghost" onClick={() => setAsking(false)}>{t('recipe.review_later')}</Button>
+            <span className="ml-auto text-xs tabular-nums text-muted-foreground">{text.length}/600</span>
+          </div>
+        </div>
+      )}
+
+      {list.length > 0 && (
+        <div className="mt-8">
+          <h3 className="font-semibold">{t('recipe.reviews_title', { count: list.length })}</h3>
+          <ul className="mt-3 space-y-3">
+            {list.map((r, i) => (
+              <li key={i} className="rounded-2xl border p-4">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="font-medium">{r.name ?? t('recipe.review_anonymous')}</span>
+                  <span className="flex">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={cn('size-3.5', n <= r.stars ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30')} />)}</span>
+                  <span className="ml-auto text-xs text-muted-foreground">{shortDate(r.created_at)}</span>
+                </div>
+                <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{r.review}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

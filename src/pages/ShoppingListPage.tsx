@@ -15,6 +15,7 @@ import { fetchRecipes } from '@/lib/api'
 import { eur, qty, shortDate } from '@/lib/format'
 import { applySuggestion, cacheList, cachedIndex, listToText, listTotal, mergeLines, type ListLine, type Suggestion } from '@/lib/list'
 import { AiLimitError, callFunction, supabase } from '@/lib/supabase'
+import { currentLang } from '@/lib/translate'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/state/auth'
 import { useSelection } from '@/state/selection'
@@ -26,7 +27,7 @@ export default function ShoppingListPage() {
   const { t } = useTranslation()
   const sel = useSelection()
   const ids = useMemo(() => sel.items.map((i) => i.recipe_id).sort(), [sel.items])
-  const recipes = useQuery({ queryKey: ['recipes', ids], queryFn: () => fetchRecipes(ids), enabled: ids.length > 0 })
+  const recipes = useQuery({ queryKey: ['recipes', ids, currentLang()], queryFn: () => fetchRecipes(ids), enabled: ids.length > 0, placeholderData: (prev) => prev })
   const [step, setStep] = useState<Step>(1)
   const [budget, setBudget] = useState('')
   const [home, setHome] = useState<Set<string>>(new Set())

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Copy, Share2, Trash2, WifiOff } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -13,6 +13,33 @@ import { cachedList, cacheList, listToText, listTotal, uncacheList, type SavedLi
 import { supabase } from '@/lib/supabase'
 import type { PriceSource } from '@/lib/types'
 import { useAuth } from '@/state/auth'
+
+// A saved list keeps the names it was saved with. In the other language, items linked to the catalogue
+// show the catalogue's name instead, so an English screen never shows a Greek "Σκόρδο".
+const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/
+function useLocalNames<T extends { ingredient_id: string | null; name: string }>(lines: T[]): T[] {
+  const { i18n } = useTranslation()
+  const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'el'
+  const ids = useMemo(() => [...new Set(lines.map((l) => l.ingredient_id).filter((x): x is string => Boolean(x)))].sort(), [lines])
+  const names = useQuery({
+    queryKey: ['ingredient-names', ids],
+    enabled: ids.length > 0 && navigator.onLine,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data } = await supabase.from('ingredients').select('id,name_el,name_en').in('id', ids)
+      return new Map((data ?? []).map((i) => [i.id as string, { el: i.name_el as string, en: i.name_en as string }]))
+    },
+  })
+  return useMemo(
+    () =>
+      lines.map((l) => {
+        const wrong = lang === 'en' ? GREEK.test(l.name) : !GREEK.test(l.name)
+        const n = l.ingredient_id ? names.data?.get(l.ingredient_id)?.[lang] : undefined
+        return wrong && n ? { ...l, name: n } : l
+      }),
+    [lines, lang, names.data],
+  )
+}
 
 // Tick changes made offline wait here until the network is back.
 const PENDING = (id: string) => `nostimo.list.pending.${id}`
@@ -73,6 +100,7 @@ export default function SavedListPage() {
   const list = q.data ?? fromCache
   const offline = !q.data && Boolean(fromCache)
   const [lines, setLines] = useState(list?.lines ?? [])
+  const shownLines = useLocalNames(lines)
 
   // Fresh data replaces the lines, but ticks not yet synced win.
   useEffect(() => {
@@ -125,7 +153,7 @@ export default function SavedListPage() {
     navigate('/list')
   }
 
-  const text = () => listToText(list?.title ?? '', lines)
+  const text = () => listToText(list?.title ?? '', shownLines)
   const copy = async () => {
     await navigator.clipboard.writeText(text())
     toast.success(t('common.copied'))
@@ -188,7 +216,7 @@ export default function SavedListPage() {
             <p className="text-sm text-muted-foreground">{t('list.items', { count: lines.length })}</p>
             <p className="font-semibold tabular-nums">{t('common.total')}: {eur(total)}</p>
           </div>
-          <ListGroups lines={lines} onToggle={toggle} />
+          <ListGroups lines={shownLines} onToggle={toggle} />
         </div>
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <div className="grid grid-cols-2 gap-2">
@@ -196,7 +224,7 @@ export default function SavedListPage() {
             <Button variant="outline" onClick={share}><Share2 />{t('list.share')}</Button>
             <Button variant="ghost" className="col-span-2 text-destructive" onClick={remove} disabled={offline}><Trash2 />{t('common.delete')}</Button>
           </div>
-          {!offline && <StoreCompare lines={lines} />}
+          {!offline && <StoreCompare lines={shownLines} />}
         </aside>
       </div>
     </div>

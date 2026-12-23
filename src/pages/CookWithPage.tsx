@@ -13,6 +13,7 @@ import { generateRecipes, useHeroImages } from '@/lib/api'
 import { eur } from '@/lib/format'
 import { AiLimitError } from '@/lib/supabase'
 import type { RecipeFull } from '@/lib/types'
+import { useLocalised } from '@/lib/translate'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/state/auth'
 
@@ -32,7 +33,7 @@ function split(recipe: RecipeFull, haveIds: Set<string>, haveWords: string[]) {
 }
 
 export default function CookWithPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { user, openGate } = useAuth()
@@ -42,7 +43,6 @@ export default function CookWithPage() {
   const [have, setHave] = useState<string[]>(haveParam)
   const [people, setPeople] = useState(String(peopleParam))
   const [diets, setDiets] = useState<string[]>(dietParam)
-  const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'el'
   const ready = haveParam.length >= 2
 
   const submit = (e: FormEvent) => {
@@ -55,7 +55,7 @@ export default function CookWithPage() {
   }
 
   const q = useQuery({
-    queryKey: ['generate-have', lang, params.toString()],
+    queryKey: ['generate-have', params.toString()],
     enabled: ready,
     queryFn: () => generateRecipes({ mode: 'have', have: haveParam, people: peopleParam, budget: 0, occasion: 'everyday', diets: dietParam }),
     staleTime: Infinity,
@@ -70,9 +70,11 @@ export default function CookWithPage() {
 
   const haveIds = useMemo(() => new Set(q.data?.have_ingredient_ids ?? []), [q.data])
   const haveWords = useMemo(() => haveParam.map(norm), [haveParam])
+  const raw = useMemo(() => q.data?.recipes ?? [], [q.data])
+  const { items: shown } = useLocalised(raw)
   const recipes = useMemo(
-    () => (q.data?.recipes ?? []).map((r) => ({ r, ...split(r, haveIds, haveWords) })).sort((a, b) => a.extra - b.extra),
-    [q.data, haveIds, haveWords],
+    () => shown.map((r) => ({ r, ...split(r, haveIds, haveWords) })).sort((a, b) => a.extra - b.extra),
+    [shown, haveIds, haveWords],
   )
   const ids = useMemo(() => recipes.map((x) => x.r.id), [recipes])
   const images = useHeroImages(recipes.some((x) => !x.r.image_url) ? ids : [])
