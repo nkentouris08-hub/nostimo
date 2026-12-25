@@ -11,6 +11,12 @@ export type Lang = (typeof LANGS)[number]
 
 export const GUEST_AI_LIMIT_PER_DAY = 3
 
+// DRAFT for the team (2026-12-25): which price leads on the recipe page.
+// 'typical'  = today's big number (median across chains), with the cheapest chain shown under it.
+// 'cheapest' = the cheapest chain's total big, with the typical total under it.
+// On the dev server, ?price=typical or ?price=cheapest overrides this. Delete the losing branch once picked.
+export const PRICE_HEADLINE: 'typical' | 'cheapest' = 'typical'
+
 export const COST_TIERS = ['low', 'medium', 'high'] as const
 export type CostTier = (typeof COST_TIERS)[number]
 

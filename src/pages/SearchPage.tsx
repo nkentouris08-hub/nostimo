@@ -1,22 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, Lock, RotateCcw, SlidersHorizontal, Zap } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { MotionSlot } from '@/components/motion/MotionSlot'
 import { CardActions } from '@/components/recipe/CardActions'
 import { RecipeCard, RecipeCardSkeleton } from '@/components/recipe/RecipeCard'
 import { countExtras, emptyExtras, FiltersPanel, type ExtraFilters } from '@/components/search/Filters'
 import { SearchBar, type CoreSearch } from '@/components/search/SearchBar'
+import type { SearchMotionApi } from '@/components/search/SearchMotion'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { SORTS, type Sort } from '@/config'
+import { COST_TIERS, SORTS, type Sort } from '@/config'
 import { generateRecipes, useHeroImages } from '@/lib/api'
 import { filtersFromParams, filtersToParams } from '@/lib/searchParams'
 import { AiLimitError } from '@/lib/supabase'
 import type { RecipeFull, SearchFilters } from '@/lib/types'
 import { useLocalised } from '@/lib/translate'
 import { useAuth } from '@/state/auth'
+
+// The cards slide to their new places when the sort changes (GSAP Flip). See MotionSlot.
+const SearchMotion = lazy(() => import('@/components/search/SearchMotion').catch(() => ({ default: () => null })))
 
 const sorters: Record<Sort, (a: RecipeFull, b: RecipeFull) => number> = {
   cheapest: (a, b) => a.total_cost - b.total_cost,
@@ -77,9 +82,11 @@ export default function SearchPage() {
   }, [q.isFetching])
 
   const nExtras = countExtras(extrasOf(filters))
+  const root = useRef<HTMLDivElement>(null)
+  const motion = useRef<SearchMotionApi | null>(null)
 
   return (
-    <div className="container-page pb-24 pt-6 sm:pt-10">
+    <div ref={root} className="container-page pb-24 pt-6 sm:pt-10">
       <SearchBar key={params.toString()} size="md" initial={filters ?? undefined} busy={q.isFetching} onSubmit={(core) => go(core, extrasOf(filters))} />
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -96,7 +103,13 @@ export default function SearchPage() {
           {nExtras > 0 && <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{nExtras}</span>}
         </Button>
         {recipes.length > 1 && (
-          <Select value={sort} onValueChange={(v) => setSort(v as Sort)}>
+          <Select
+            value={sort}
+            onValueChange={(v) => {
+              motion.current?.beforeSort() // so the cards can slide from where they were
+              setSort(v as Sort)
+            }}
+          >
             <SelectTrigger size="sm" className="rounded-full" aria-label={t('sorts.label')}>
               <span className="text-muted-foreground">{t('sorts.label')}:</span>
               <SelectValue />
@@ -116,11 +129,11 @@ export default function SearchPage() {
       )}
 
       {filters && (q.isFetching || q.data) && (
-        <header className="mt-10">
-          <h1 className="text-2xl font-semibold sm:text-3xl">
+        <header className="intro mt-10">
+          <h1 className="text-3xl font-semibold sm:text-4xl">
             {filters.dish ? t('search.results_title_dish', { dish: filters.dish.charAt(0).toLocaleUpperCase() + filters.dish.slice(1) }) : t('search.results_title')}
           </h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-2 text-lg text-muted-foreground">
             {t('search.results_sub', { budget: filters.budget, people: t('common.people', { count: filters.people }), occasion: t(`occasions.${filters.occasion}`).toLowerCase() })}
           </p>
         </header>
@@ -133,8 +146,13 @@ export default function SearchPage() {
             {t('search.generating')} <span className="tabular-nums">{elapsed}s</span>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">{t('search.generating_sub')}</p>
+          {/* Every search returns one recipe per tier, cheapest first, so each card already shows its tier. */}
           <div className="mt-6 grid gap-5 md:grid-cols-3">
-            {[0, 1, 2].map((i) => <RecipeCardSkeleton key={i} />)}
+            {COST_TIERS.map((tier, i) => (
+              <div key={tier} className="bob" style={{ '--d': i * 260 } as CSSProperties}>
+                <RecipeCardSkeleton tier={tier} />
+              </div>
+            ))}
           </div>
         </>
       )}
@@ -176,6 +194,12 @@ export default function SearchPage() {
       )}
 
       {q.data && <p className="mt-8 text-xs text-muted-foreground">{t('ai.disclaimer')} {t('price.prorated')}</p>}
+
+      {filters && (
+        <MotionSlot>
+          <SearchMotion root={root} order={ids.join()} apiRef={motion} />
+        </MotionSlot>
+      )}
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md">

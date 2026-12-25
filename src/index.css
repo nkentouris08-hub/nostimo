@@ -93,8 +93,10 @@
   .container-page {
     @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
+  /* The hover moves `translate`, so that is what transitions. Leaving `transform` out also keeps
+     GSAP's scroll motion on these cards from being smoothed into a lag. */
   .lift {
-    @apply transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_oklch(0.3_0.03_35/0.25)];
+    @apply transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_oklch(0.3_0.03_35/0.25)];
   }
   /* Thermal receipt: zigzag torn bottom edge. */
   .receipt {
@@ -107,4 +109,63 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lift { @apply hover:translate-y-0; }
+}
+
+/* A recipe step number, filled in by the scroll motion once you reach it (RecipeMotion). */
+.step-dot {
+  transition: background-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
+}
+.step-dot.is-on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 0 4px var(--background);
+}
+
+/* Landing intro. Plain CSS so it starts with the first paint, before any script arrives.
+   --d is the delay in ms (set inline). Reduced motion skips all of it. */
+@media (prefers-reduced-motion: no-preference) {
+  .intro {
+    animation: intro-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--d, 0) * 1ms);
+  }
+  .intro-photo {
+    animation: intro-photo 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  /* The receipt feeds out of an unseen printer: revealed top first while it slides down. */
+  .receipt-print {
+    animation: receipt-print 1.3s cubic-bezier(0.3, 0.7, 0.2, 1) 0.55s both;
+  }
+  /* Recipe hero photo settles in. */
+  .intro-zoom {
+    animation: intro-zoom 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  /* A number that changed (servings, quantities) rolls in from above. Re-keyed to replay. */
+  .tick {
+    animation: tick 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* Search: the three waiting cards breathe while the AI works, a beat apart (--d). */
+  .bob {
+    animation: bob 2.6s ease-in-out infinite;
+    animation-delay: calc(var(--d, 0) * 1ms);
+  }
+}
+
+@keyframes intro-rise {
+  from { opacity: 0; transform: translateY(0.55em); }
+}
+@keyframes intro-photo {
+  from { opacity: 0; transform: scale(1.08); }
+}
+@keyframes intro-zoom {
+  from { transform: scale(1.06); }
+}
+@keyframes tick {
+  from { opacity: 0; transform: translateY(-60%); }
+}
+@keyframes bob {
+  50% { transform: translateY(-6px); }
+}
+@keyframes receipt-print {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(-2.5rem); }
+  to { clip-path: inset(0); transform: none; }
 }

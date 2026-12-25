@@ -67,6 +67,7 @@
     "carbs": "Carbs",
     "fat": "Fat",
     "fibre": "Fibre",
+    "energy_split": "Where the calories come from",
     "estimate_note": "Estimates. They stay per serving when you change servings.",
     "total_for": "Total for {{count}} servings: {{kcal}} kcal"
   },
@@ -262,6 +263,9 @@
     "stores_sub": "This recipe's ingredients priced at each chain.",
     "stores_coverage": "{{real}} of {{total}} items have real prices here",
     "cheapest": "Cheapest",
+    "cheapest_chain": "Cheapest chain",
+    "below_typical": "{{pct}}% below typical",
+    "typical_total": "Typical total",
     "rate": "Rate this recipe",
     "rated": "Thanks for rating",
     "not_found": "We couldn't find this recipe.",
