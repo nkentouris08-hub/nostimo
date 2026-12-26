@@ -4,8 +4,17 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 // Food picture with a skeleton while it loads (or while the AI is still drawing it) and a calm fallback.
+// True when the browser already holds this picture, so it can show at once without the fade
+// (it also lets a photo transition from a recipe card land on a picture, not a skeleton).
+function inCache(src: string | null | undefined) {
+  if (!src) return false
+  const img = new Image()
+  img.src = src
+  return img.complete && img.naturalWidth > 0
+}
+
 export function RecipeImage({ src, alt, pending, className }: { src: string | null | undefined; alt: string; pending?: boolean; className?: string }) {
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => inCache(src))
   const [broken, setBroken] = useState(false)
   if (!src || broken) {
     return pending ? (

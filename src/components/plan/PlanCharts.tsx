@@ -1,5 +1,5 @@
 import { BarChart3, Table2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Area, Bar, CartesianGrid, Cell as CellFill, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -54,6 +54,23 @@ export default function PlanCharts({ plan, locale }: { plan: Plan; locale: strin
   const { t } = useTranslation()
   const [view, setView] = useState<View>('kcal')
   const [table, setTable] = useState(false)
+  // The chart draws itself the first time it scrolls into view (bars grow, lines run left to
+  // right), and again whenever you switch to another view. Reduced motion: drawn at once.
+  const [still] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [seen, setSeen] = useState(() => still || typeof IntersectionObserver === 'undefined')
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (seen || !el) return
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      setSeen(true)
+      io.disconnect()
+    }, { threshold: 0.35 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [seen, table])
+  const anim = { isAnimationActive: !still, animationDuration: 800, animationEasing: 'ease-out' as const }
   const monthly = plan.period === 'monthly'
 
   const days = useMemo<Day[]>(() => {
@@ -147,62 +164,64 @@ export default function PlanCharts({ plan, locale }: { plan: Plan; locale: strin
       {table ? (
         <DataTable view={view} days={days} meals={meals} t={t} />
       ) : (
-        <div className="mt-4 h-72 w-full sm:h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            {view === 'kcal' ? (
-              <ComposedChart data={days} margin={{ top: 22, right: 8, left: -8, bottom: 0 }} barCategoryGap={monthly ? 2 : '30%'}>
-                {grid}
-                {x}
-                <YAxis {...axis} axisLine={false} width={48} tickFormatter={(v) => num(v)} />
-                <Tooltip cursor={{ fill: 'oklch(0.6 0.135 40 / 0.08)' }} content={(p) => <Tip {...p} rows={(d: Day) => [[t('charts.kcal_unit', { n: num(d.kcal) }), C.accent, d.over ? t('charts.over_cap') : undefined], ...(d.avg7 != null ? [[t('charts.avg7_val', { n: num(d.avg7) }), C.text] as Row] : [])]} />} />
-                <Bar dataKey="kcal" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                  {days.map((d) => <CellFill key={d.i} fill={d.over ? C.over : C.accent} />)}
-                </Bar>
-                {monthly && <Line dataKey="avg7" stroke={C.text} strokeWidth={2} dot={false} connectNulls isAnimationActive={false} name={t('charts.avg7')} />}
-                <ReferenceLine y={plan.max_kcal_per_day} stroke={C.text} strokeWidth={1.5} strokeDasharray="6 4" label={refLabel(t('charts.cap_line', { n: num(plan.max_kcal_per_day) }))} />
-              </ComposedChart>
-            ) : view === 'cost' ? (
-              <ComposedChart data={days} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
-                {grid}
-                {x}
-                <YAxis {...axis} axisLine={false} width={64} tickFormatter={(v) => eur(v)} />
-                <Tooltip cursor={{ stroke: C.text, strokeWidth: 1 }} content={(p) => <Tip {...p} rows={(d: Day) => [[eur(d.cost), C.accent], [t('charts.trend_val', { v: eur(d.trend) }), C.text]]} />} />
-                <Area dataKey="cost" stroke="none" fill={C.accent} fillOpacity={0.1} isAnimationActive={false} />
-                <Line dataKey="cost" stroke={C.accent} strokeWidth={2} dot={{ r: 4, fill: C.accent, stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />
-                <Line dataKey="trend" stroke={C.text} strokeWidth={1.5} strokeDasharray="6 4" dot={false} activeDot={false} isAnimationActive={false} />
-                <ReferenceLine y={avgCost} stroke="transparent" label={refLabel(t('charts.avg_line', { v: eur(avgCost) }))} />
-              </ComposedChart>
-            ) : view === 'cumulative' ? (
-              <ComposedChart data={days} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
-                {grid}
-                {x}
-                <YAxis {...axis} axisLine={false} width={68} tickFormatter={(v) => eur(v)} domain={[0, (max: number) => niceCeil(Math.max(max, plan.budget ?? 0) * 1.08)]} />
-                <Tooltip cursor={{ stroke: C.text, strokeWidth: 1 }} content={(p) => <Tip {...p} rows={(d: Day) => [[eur(d.cum), C.accent], [t('charts.that_day', { v: eur(d.cost) }), C.text]]} />} />
-                <Area dataKey="cum" stroke={C.accent} strokeWidth={2} fill={C.accent} fillOpacity={0.1} isAnimationActive={false} />
-                {plan.budget != null && <ReferenceLine y={plan.budget} stroke={C.text} strokeWidth={1.5} strokeDasharray="6 4" label={refLabel(t('charts.budget_line', { v: eur(plan.budget) }))} />}
-              </ComposedChart>
-            ) : view === 'macros' ? (
-              <ComposedChart data={days} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barCategoryGap={monthly ? 2 : '30%'}>
-                {grid}
-                {x}
-                <YAxis {...axis} axisLine={false} width={48} tickFormatter={(v) => num(v)} />
-                <Tooltip cursor={{ fill: 'oklch(0.6 0.135 40 / 0.06)' }} content={(p) => <Tip {...p} rows={(d: Day) => [[`${num(d.protein)} kcal`, C.protein, t('charts.protein')], [`${num(d.carbs)} kcal`, C.carbs, t('charts.carbs')], [`${num(d.fat)} kcal`, C.fat, t('charts.fat')]]} />} />
-                {/* surface-colour stroke = the 2px gap between stacked segments */}
-                <Bar dataKey="protein" stackId="m" fill={C.protein} stroke="#fff" strokeWidth={2} maxBarSize={24} isAnimationActive={false} />
-                <Bar dataKey="carbs" stackId="m" fill={C.carbs} stroke="#fff" strokeWidth={2} maxBarSize={24} isAnimationActive={false} />
-                <Bar dataKey="fat" stackId="m" fill={C.fat} stroke="#fff" strokeWidth={2} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              </ComposedChart>
-            ) : (
-              <ComposedChart data={meals} layout="vertical" margin={{ top: 4, right: 64, left: 8, bottom: 0 }} barCategoryGap="28%">
-                <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" {...axis} axisLine={false} width={96} />
-                <Tooltip cursor={{ fill: 'oklch(0.6 0.135 40 / 0.06)' }} content={(p) => <Tip {...p} rows={(m: MealRow) => [[eur(m.cost), C.accent, `${Math.round(m.share * 100)}%`]]} title={(m: MealRow) => m.name} />} />
-                <Bar dataKey="cost" fill={C.accent} maxBarSize={24} radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                  <LabelList dataKey="cost" position="right" formatter={(v) => eur(Number(v))} fill="#191919" fontSize={13} />
-                </Bar>
-              </ComposedChart>
-            )}
-          </ResponsiveContainer>
+        <div ref={box} className="mt-4 h-72 w-full sm:h-80">
+          {seen && (
+            <ResponsiveContainer width="100%" height="100%">
+              {view === 'kcal' ? (
+                <ComposedChart data={days} margin={{ top: 22, right: 8, left: -8, bottom: 0 }} barCategoryGap={monthly ? 2 : '30%'}>
+                  {grid}
+                  {x}
+                  <YAxis {...axis} axisLine={false} width={48} tickFormatter={(v) => num(v)} />
+                  <Tooltip cursor={{ fill: 'oklch(0.6 0.135 40 / 0.08)' }} content={(p) => <Tip {...p} rows={(d: Day) => [[t('charts.kcal_unit', { n: num(d.kcal) }), C.accent, d.over ? t('charts.over_cap') : undefined], ...(d.avg7 != null ? [[t('charts.avg7_val', { n: num(d.avg7) }), C.text] as Row] : [])]} />} />
+                  <Bar dataKey="kcal" maxBarSize={24} radius={[4, 4, 0, 0]} {...anim}>
+                    {days.map((d) => <CellFill key={d.i} fill={d.over ? C.over : C.accent} />)}
+                  </Bar>
+                  {monthly && <Line dataKey="avg7" stroke={C.text} strokeWidth={2} dot={false} connectNulls {...anim} name={t('charts.avg7')} />}
+                  <ReferenceLine y={plan.max_kcal_per_day} stroke={C.text} strokeWidth={1.5} strokeDasharray="6 4" label={refLabel(t('charts.cap_line', { n: num(plan.max_kcal_per_day) }))} />
+                </ComposedChart>
+              ) : view === 'cost' ? (
+                <ComposedChart data={days} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
+                  {grid}
+                  {x}
+                  <YAxis {...axis} axisLine={false} width={64} tickFormatter={(v) => eur(v)} />
+                  <Tooltip cursor={{ stroke: C.text, strokeWidth: 1 }} content={(p) => <Tip {...p} rows={(d: Day) => [[eur(d.cost), C.accent], [t('charts.trend_val', { v: eur(d.trend) }), C.text]]} />} />
+                  <Area dataKey="cost" stroke="none" fill={C.accent} fillOpacity={0.1} {...anim} />
+                  <Line dataKey="cost" stroke={C.accent} strokeWidth={2} dot={{ r: 4, fill: C.accent, stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} {...anim} />
+                  <Line dataKey="trend" stroke={C.text} strokeWidth={1.5} strokeDasharray="6 4" dot={false} activeDot={false} {...anim} />
+                  <ReferenceLine y={avgCost} stroke="transparent" label={refLabel(t('charts.avg_line', { v: eur(avgCost) }))} />
+                </ComposedChart>
+              ) : view === 'cumulative' ? (
+                <ComposedChart data={days} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
+                  {grid}
+                  {x}
+                  <YAxis {...axis} axisLine={false} width={68} tickFormatter={(v) => eur(v)} domain={[0, (max: number) => niceCeil(Math.max(max, plan.budget ?? 0) * 1.08)]} />
+                  <Tooltip cursor={{ stroke: C.text, strokeWidth: 1 }} content={(p) => <Tip {...p} rows={(d: Day) => [[eur(d.cum), C.accent], [t('charts.that_day', { v: eur(d.cost) }), C.text]]} />} />
+                  <Area dataKey="cum" stroke={C.accent} strokeWidth={2} fill={C.accent} fillOpacity={0.1} {...anim} />
+                  {plan.budget != null && <ReferenceLine y={plan.budget} stroke={C.text} strokeWidth={1.5} strokeDasharray="6 4" label={refLabel(t('charts.budget_line', { v: eur(plan.budget) }))} />}
+                </ComposedChart>
+              ) : view === 'macros' ? (
+                <ComposedChart data={days} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barCategoryGap={monthly ? 2 : '30%'}>
+                  {grid}
+                  {x}
+                  <YAxis {...axis} axisLine={false} width={48} tickFormatter={(v) => num(v)} />
+                  <Tooltip cursor={{ fill: 'oklch(0.6 0.135 40 / 0.06)' }} content={(p) => <Tip {...p} rows={(d: Day) => [[`${num(d.protein)} kcal`, C.protein, t('charts.protein')], [`${num(d.carbs)} kcal`, C.carbs, t('charts.carbs')], [`${num(d.fat)} kcal`, C.fat, t('charts.fat')]]} />} />
+                  {/* surface-colour stroke = the 2px gap between stacked segments */}
+                  <Bar dataKey="protein" stackId="m" fill={C.protein} stroke="#fff" strokeWidth={2} maxBarSize={24} {...anim} />
+                  <Bar dataKey="carbs" stackId="m" fill={C.carbs} stroke="#fff" strokeWidth={2} maxBarSize={24} {...anim} />
+                  <Bar dataKey="fat" stackId="m" fill={C.fat} stroke="#fff" strokeWidth={2} maxBarSize={24} radius={[4, 4, 0, 0]} {...anim} />
+                </ComposedChart>
+              ) : (
+                <ComposedChart data={meals} layout="vertical" margin={{ top: 4, right: 64, left: 8, bottom: 0 }} barCategoryGap="28%">
+                  <XAxis type="number" hide />
+                  <YAxis type="category" dataKey="name" {...axis} axisLine={false} width={96} />
+                  <Tooltip cursor={{ fill: 'oklch(0.6 0.135 40 / 0.06)' }} content={(p) => <Tip {...p} rows={(m: MealRow) => [[eur(m.cost), C.accent, `${Math.round(m.share * 100)}%`]]} title={(m: MealRow) => m.name} />} />
+                  <Bar dataKey="cost" fill={C.accent} maxBarSize={24} radius={[0, 4, 4, 0]} {...anim}>
+                    <LabelList dataKey="cost" position="right" formatter={(v) => eur(Number(v))} fill="#191919" fontSize={13} />
+                  </Bar>
+                </ComposedChart>
+              )}
+            </ResponsiveContainer>
+          )}
         </div>
       )}
 

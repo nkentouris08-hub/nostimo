@@ -20,6 +20,7 @@ import { storeName, storeTotals } from '@/lib/stores'
 import { supabase } from '@/lib/supabase'
 import type { RecipeFull } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { photoName } from '@/lib/viewTransition'
 import { useAuth } from '@/state/auth'
 import { useSelection } from '@/state/selection'
 
@@ -29,9 +30,9 @@ const RecipeMotion = lazy(() => import('@/components/recipe/RecipeMotion').catch
 // Delay for the CSS intro (.intro in index.css), in milliseconds.
 const delay = (ms: number) => ({ '--d': ms }) as CSSProperties
 
-// Calorie split colours: tomato, wheat, sea. Checked for colour-blind separation; the
-// names and numbers under the bar carry the meaning, the colours only link them.
-const MACRO_COLOURS = ['oklch(0.58 0.19 31)', 'oklch(0.77 0.14 80)', 'oklch(0.48 0.1 240)']
+// Protein, carbs, fat: the same validated colours as the planner charts (PlanCharts.tsx), so a
+// colour means the same thing everywhere. The names and numbers under the bar carry the meaning.
+const MACRO_COLOURS = ['#c2603d', '#2f6fb3', '#d99a00']
 
 export default function RecipePage() {
   const { id } = useParams()
@@ -107,7 +108,9 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
 
       {/* Header */}
       <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-start">
-        <div data-anim="hero-img" className="relative overflow-hidden rounded-[1.75rem] shadow-[0_40px_80px_-40px_oklch(0.3_0.05_40/0.5)]">
+        {/* The photo carries the same view-transition-name as the recipe card it was opened from,
+            so the card's photo grows into this one (see RecipeCard). */}
+        <div data-anim="hero-img" style={{ viewTransitionName: photoName(recipe.id) }} className="relative overflow-hidden rounded-[1.75rem] shadow-[0_40px_80px_-40px_oklch(0.3_0.05_40/0.5)]">
           <RecipeImage src={heroSrc} alt={recipe.title} className="intro-zoom aspect-[4/3] w-full" />
           <TierBadge tier={recipe.cost_tier} className="absolute left-4 top-4" />
         </div>

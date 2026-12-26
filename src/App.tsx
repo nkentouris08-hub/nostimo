@@ -12,10 +12,10 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/state/auth'
 import { SelectionProvider } from '@/state/selection'
 import Landing from '@/pages/Landing'
+import { RecipePage } from '@/pages/routes'
 
 const AuthPage = lazy(() => import('@/pages/AuthPage'))
 const SearchPage = lazy(() => import('@/pages/SearchPage'))
-const RecipePage = lazy(() => import('@/pages/RecipePage'))
 const CookMode = lazy(() => import('@/pages/CookMode'))
 const CookWithPage = lazy(() => import('@/pages/CookWithPage'))
 const ShoppingListPage = lazy(() => import('@/pages/ShoppingListPage'))

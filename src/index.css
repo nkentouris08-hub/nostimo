@@ -111,6 +111,41 @@
   .lift { @apply hover:translate-y-0; }
 }
 
+/* Photo transition from a recipe card to its page (view transitions, see RecipeCard): the photo
+   glides and grows; the rest of the page cross-fades a little faster. */
+::view-transition-group(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* A ticked shopping-list item: a line is drawn through it, also across a wrapped name. */
+.strike {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1.5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 0.35s ease;
+}
+.strike[data-on='true'] {
+  background-size: 100% 1.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strike { transition: none; }
+}
+
+/* Confetti dots stay hidden unless motion is allowed (they only exist to fly). */
+.burst { opacity: 0; }
+
 /* A recipe step number, filled in by the scroll motion once you reach it (RecipeMotion). */
 .step-dot {
   transition: background-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
@@ -143,6 +178,13 @@
   .tick {
     animation: tick 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
+  /* Cook mode: a step slides in from the side you are heading to, its words a beat later. */
+  .step-next { animation: step-next 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .step-prev { animation: step-prev 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .step-next .step-text,
+  .step-prev .step-text { animation: intro-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both; }
+  /* Cook mode, done: confetti flies out from the icon (--x, --y set inline). */
+  .burst { animation: burst 0.95s cubic-bezier(0.15, 0.7, 0.3, 1) 0.25s both; }
   /* Search: the three waiting cards breathe while the AI works, a beat apart (--d). */
   .bob {
     animation: bob 2.6s ease-in-out infinite;
@@ -164,6 +206,17 @@
 }
 @keyframes bob {
   50% { transform: translateY(-6px); }
+}
+@keyframes step-next {
+  from { opacity: 0; transform: translateX(3rem); }
+}
+@keyframes step-prev {
+  from { opacity: 0; transform: translateX(-3rem); }
+}
+@keyframes burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.4); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1); }
 }
 @keyframes receipt-print {
   from { clip-path: inset(0 0 100% 0); transform: translateY(-2.5rem); }

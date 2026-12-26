@@ -293,6 +293,12 @@
     "finish": "Finish",
     "done_title": "Kali orexi!",
     "done_body": "Enjoy it. Want the shopping list for another one?",
+    "timers": "Timers",
+    "timer_start": "Timer {{time}}",
+    "timer_ready": "Done",
+    "timer_step": "Step {{n}}",
+    "timer_stop": "Stop timer",
+    "timer_done": "Time's up for step {{n}}",
     "exit": "Exit cook mode"
   },
   "selection": {

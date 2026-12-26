@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, ImageOff, List, PartyPopper, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, ImageOff, List, PartyPopper, Timer, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Progress } from '@/components/ui/progress'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { stepImage, useRecipe } from '@/lib/api'
@@ -14,6 +14,54 @@ import { cn } from '@/lib/utils'
 import { useSelection } from '@/state/selection'
 
 type ImgState = { url?: string; status: 'idle' | 'loading' | 'ready' | 'failed' }
+
+// Cooking times named in a step ("5 λεπτά", "4-5 minutes", "1 ώρα", "30 sec"), in seconds, at most
+// two per step. A range gives its lower end: the timer rings when it is first worth checking.
+// The unit must end the word, so "2 minced" is not two minutes.
+const TIME = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|έως|ως|to)\s*\d+(?:[.,]\d+)?)?\s*(ώρ\p{L}*|hours?|hrs?|λεπτ\p{L}*|min(?:ute)?s?|δευτερ\p{L}*|sec(?:ond)?s?)(?!\p{L})/giu
+function timesIn(text: string): number[] {
+  const out: number[] = []
+  for (const m of text.matchAll(TIME)) {
+    const n = Number(m[1].replace(',', '.'))
+    const unit = m[2].toLowerCase()
+    const secs = Math.round(n * (/^(ώρ|hour|hr)/.test(unit) ? 3600 : /^(λεπτ|min)/.test(unit) ? 60 : 1))
+    if (secs >= 10 && secs <= 6 * 3600 && !out.includes(secs)) out.push(secs)
+  }
+  return out.slice(0, 2)
+}
+const length = (secs: number) => (secs % 60 === 0 ? `${secs / 60}′` : secs < 60 ? `${secs}″` : `${Math.floor(secs / 60)}′ ${secs % 60}″`)
+const clock = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+
+type Countdown = { id: number; step: number; total: number; endsAt: number; done: boolean }
+
+// Three short beeps when a timer ends. Best effort: some browsers block sound.
+function beep() {
+  try {
+    const ctx = new AudioContext()
+    for (const at of [0, 0.35, 0.7]) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.frequency.value = 880
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at)
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + at + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.25)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(ctx.currentTime + at)
+      osc.stop(ctx.currentTime + at + 0.3)
+    }
+    setTimeout(() => void ctx.close(), 1500)
+  } catch {
+    /* no sound, the toast and the tray still show it */
+  }
+}
+
+// Confetti from the "done" icon, fanned upwards so it never crosses the words under it.
+// Fixed angles and distances, brand and chart colours.
+const BURST = Array.from({ length: 18 }, (_, n) => {
+  const a = Math.PI * (1.05 + (n / 17) * 0.9)
+  const r = 58 + (n % 3) * 16
+  return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r), c: ['var(--primary)', '#d99a00', '#2f6fb3', 'var(--success)'][n % 4], d: (n % 3) * 60 }
+})
 
 export default function CookMode() {
   const { id } = useParams()
@@ -72,6 +120,7 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
   const sel = useSelection()
   const steps = recipe.recipe_steps
   const [i, setI] = useState(0)
+  const [dir, setDir] = useState<1 | -1>(1) // which way the last step change went, for the slide
   const [done, setDone] = useState(false)
   const [showIng, setShowIng] = useState(false)
   const { imgs, ensure } = useStepImages(steps)
@@ -92,11 +141,41 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
     }
   }, [])
 
-  const next = useCallback(() => (i < steps.length - 1 ? setI(i + 1) : setDone(true)), [i, steps.length])
+  const next = useCallback(() => {
+    setDir(1)
+    if (i < steps.length - 1) setI(i + 1)
+    else setDone(true)
+  }, [i, steps.length])
   const prev = useCallback(() => {
+    setDir(-1)
     if (done) setDone(false)
     else if (i > 0) setI(i - 1)
   }, [i, done])
+
+  // Timers started from a step keep running while you move between steps.
+  const [timers, setTimers] = useState<Countdown[]>([])
+  const [now, setNow] = useState(0)
+  const startTimer = (step: number, total: number) => {
+    const at = Date.now()
+    setNow(at)
+    setTimers((ts) => [...ts, { id: at, step, total, endsAt: at + total * 1000, done: false }])
+  }
+  const stopTimer = (id: number) => setTimers((ts) => ts.filter((x) => x.id !== id))
+  useEffect(() => {
+    if (!timers.some((x) => !x.done)) return
+    const tick = setInterval(() => {
+      const at = Date.now()
+      setNow(at)
+      const ended = timers.filter((x) => !x.done && x.endsAt <= at)
+      if (!ended.length) return
+      setTimers((ts) => ts.map((x) => (ended.some((e) => e.id === x.id) ? { ...x, done: true } : x)))
+      beep()
+      navigator.vibrate?.([200, 100, 200])
+      for (const e of ended) toast.success(t('cook.timer_done', { n: e.step }))
+    }, 250)
+    return () => clearInterval(tick)
+  }, [timers, t])
+  const stepTimes = useMemo(() => steps.map((s) => timesIn(s.text)), [steps])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -117,7 +196,7 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
 
   return (
     <div
-      className="flex min-h-dvh flex-col bg-background"
+      className="flex min-h-dvh flex-col overflow-x-clip bg-background"
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touchX.current == null) return
@@ -132,15 +211,52 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
         </Button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{recipe.title}</p>
-          <Progress value={done ? 100 : ((i + 1) / steps.length) * 100} className="mt-1.5 h-1.5" />
+          {/* One segment per step, filled up to the step you are on. */}
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={done ? steps.length : i + 1}
+            aria-label={t('cook.step_of', { n: Math.min(i + 1, steps.length), total: steps.length })}
+            className="mt-1.5 flex gap-1"
+          >
+            {steps.map((s, n) => (
+              <span key={s.id} className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <span className={cn('block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-out', done || n <= i ? 'scale-x-100' : 'scale-x-0')} />
+              </span>
+            ))}
+          </div>
         </div>
         <Button variant="outline" size="sm" onClick={() => setShowIng(true)}><List />{t('recipe.ingredients')}</Button>
       </header>
 
+      {timers.length > 0 && (
+        <ul className="container-page flex flex-wrap gap-2 pb-1" aria-label={t('cook.timers')}>
+          {timers.map((x) => {
+            const left = x.done ? 0 : Math.max(0, Math.ceil((x.endsAt - now) / 1000))
+            return (
+              <li key={x.id} className={cn('flex items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-1.5 text-sm shadow-sm', x.done && 'border-success/60 bg-success/10 text-success motion-safe:animate-pulse')}>
+                <Ring part={x.done ? 0 : left / x.total} />
+                <span className="font-semibold tabular-nums" aria-live={x.done ? 'assertive' : 'off'}>{x.done ? t('cook.timer_ready') : clock(left)}</span>
+                <span className="text-xs text-muted-foreground">{t('cook.timer_step', { n: x.step })}</span>
+                <button type="button" onClick={() => stopTimer(x.id)} className="grid size-6 place-items-center rounded-full hover:bg-muted" aria-label={t('cook.timer_stop')}>
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
       <main className="container-page flex flex-1 flex-col items-center justify-center py-4">
         {done ? (
-          <div className="max-w-md text-center">
-            <div className="mx-auto grid size-16 place-items-center rounded-full bg-terracotta-soft text-primary"><PartyPopper className="size-7" /></div>
+          <div className="intro max-w-md text-center">
+            <div className="relative mx-auto grid size-16 place-items-center rounded-full bg-terracotta-soft text-primary">
+              <PartyPopper className="size-7" />
+              {BURST.map((b, n) => (
+                <span key={n} aria-hidden className="burst absolute left-1/2 top-1/2 size-2 rounded-full" style={{ '--x': `${b.x}px`, '--y': `${b.y}px`, background: b.c, animationDelay: `${b.d}ms` } as CSSProperties} />
+              ))}
+            </div>
             <h1 className="mt-5 text-3xl font-semibold">{t('cook.done_title')}</h1>
             <p className="mt-2 text-muted-foreground">{t('cook.done_body')}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -150,11 +266,22 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
           </div>
         ) : (
           step && (
-            <div key={step.id} className="grid w-full max-w-5xl items-center gap-6 animate-in fade-in slide-in-from-right-4 duration-300 md:grid-cols-2 md:gap-10">
+            // Slides in from the side you are heading to; the words follow a beat later.
+            <div key={step.id} className={cn('grid w-full max-w-5xl items-center gap-6 md:grid-cols-2 md:gap-10', dir > 0 ? 'step-next' : 'step-prev')}>
               <StepPicture state={img} alt={step.text} />
-              <div>
+              <div className="step-text">
                 <p className="text-sm font-medium text-primary">{t('cook.step_of', { n: i + 1, total: steps.length })}</p>
                 <p className="mt-3 text-pretty text-2xl leading-snug sm:text-[1.7rem]">{step.text}</p>
+                {stepTimes[i].length > 0 && (
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {stepTimes[i].map((secs) => (
+                      <Button key={secs} variant="outline" onClick={() => startTimer(i + 1, secs)}>
+                        <Timer />
+                        {t('cook.timer_start', { time: length(secs) })}
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )
@@ -194,6 +321,17 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
         </SheetContent>
       </Sheet>
     </div>
+  )
+}
+
+// How much of a timer is left, as a ring that empties.
+function Ring({ part }: { part: number }) {
+  const c = 2 * Math.PI * 10
+  return (
+    <svg viewBox="0 0 28 28" className="size-7 -rotate-90" aria-hidden>
+      <circle cx="14" cy="14" r="10" fill="none" strokeWidth="3" className="stroke-muted" />
+      <circle cx="14" cy="14" r="10" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-primary transition-[stroke-dashoffset] duration-300 ease-linear" strokeDasharray={c} strokeDashoffset={c * (1 - part)} />
+    </svg>
   )
 }
 

@@ -197,7 +197,7 @@ export default function SearchPage() {
 
       {filters && (
         <MotionSlot>
-          <SearchMotion root={root} order={ids.join()} apiRef={motion} />
+          <SearchMotion root={root} reveal={q.data ? q.dataUpdatedAt : 0} order={ids.join()} apiRef={motion} />
         </MotionSlot>
       )}
 

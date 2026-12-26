@@ -239,7 +239,7 @@ function Result({ initial, budget, recipes, onBack }: { initial: ListLine[]; bud
       <Button variant="ghost" size="sm" className="-ml-2" onClick={onBack}><ArrowLeft />{t('common.back')}</Button>
       <Input value={title} onChange={(e) => setTitle(e.target.value)} className="h-12 rounded-2xl text-lg font-semibold" aria-label="Title" />
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <BudgetBar total={total} budget={budget} />
           {over && !fit && (

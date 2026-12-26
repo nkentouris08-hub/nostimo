@@ -1,10 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Clock, Flame, Users } from 'lucide-react'
+import { useRef, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { COST_TIERS, type CostTier } from '@/config'
 import { eur } from '@/lib/format'
+import { currentLang } from '@/lib/translate'
 import type { RecipeFull } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { photoName, withViewTransition } from '@/lib/viewTransition'
+import { preloadRecipePage } from '@/pages/routes'
 import { PriceLabel, TierBadge, totalSource } from './Badges'
 import { RecipeImage } from './RecipeImage'
 
@@ -26,15 +31,17 @@ export function RecipeCard({
   const { t } = useTranslation()
   const img = imageUrl ?? recipe.image_url
   const over = budget != null && recipe.total_cost > budget
+  const open = useOpenRecipe(recipe)
+  const photo = useRef<HTMLAnchorElement>(null)
   return (
-    <article className={cn('lift group flex flex-col overflow-hidden rounded-3xl border bg-card', className)}>
-      <Link to={`/recipe/${recipe.id}`} className="relative block" aria-label={recipe.title}>
+    <article className={cn('lift group flex flex-col overflow-hidden rounded-3xl border bg-card', className)} onPointerEnter={preloadRecipePage} onFocus={preloadRecipePage}>
+      <Link ref={photo} to={`/recipe/${recipe.id}`} onClick={(e) => open(e, photo.current)} className="relative block overflow-hidden rounded-t-3xl" aria-label={recipe.title}>
         <RecipeImage src={img} alt={recipe.title} pending={imagePending} className="aspect-[4/3] w-full transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
         <TierBadge tier={recipe.cost_tier} className="absolute left-3 top-3" />
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-5">
         <h3 className="text-lg font-semibold leading-snug">
-          <Link to={`/recipe/${recipe.id}`} className="hover:text-primary">{recipe.title}</Link>
+          <Link to={`/recipe/${recipe.id}`} onClick={(e) => open(e, photo.current)} className="hover:text-primary">{recipe.title}</Link>
         </h3>
         {recipe.description && <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</p>}
 
@@ -76,6 +83,27 @@ export function RecipeCard({
 }
 
 // While the AI works. With a tier it is the back of that tier's card: its badge and a big €.
+// Opens a recipe so that the card's photo grows into the recipe page's photo (a view transition).
+// The page needs this recipe's data and code at once for that, so the card hands over the recipe
+// it already has (marked stale, so the page still fetches its own copy) and the page's code is
+// preloaded on hover. Without them, or with a modifier key, the link behaves as a plain link.
+function useOpenRecipe(recipe: RecipeFull) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  return (e: MouseEvent, photo: HTMLElement | null) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !document.startViewTransition) return
+    const key = ['recipe', recipe.id, currentLang()]
+    if (!qc.getQueryData(key)) {
+      if (!recipe.recipe_steps || !recipe.recipe_ingredients) return
+      qc.setQueryData(key, recipe, { updatedAt: 0 })
+    }
+    e.preventDefault()
+    // Only the tapped card carries the name, so two cards of one recipe on a page never clash.
+    if (photo) photo.style.viewTransitionName = photoName(recipe.id)
+    withViewTransition(() => navigate(`/recipe/${recipe.id}`))
+  }
+}
+
 export function RecipeCardSkeleton({ tier }: { tier?: CostTier }) {
   return (
     <div className="overflow-hidden rounded-3xl border bg-card">
