@@ -179,6 +179,10 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // An open panel owns the keys (Escape closes it, not cook mode). Alt+Left is the browser's Back.
+      if (showIng || document.querySelector('[role="dialog"]') || e.altKey || e.ctrlKey || e.metaKey) return
+      // Space on a focused button presses that button; it mustn't also turn the page.
+      if (e.key === ' ' && (e.target as Element | null)?.closest?.('button, a, input, textarea, [role="button"]')) return
       if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault()
         next()
@@ -187,22 +191,52 @@ function Cook({ recipe }: { recipe: RecipeFull }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [next, prev, navigate, recipe.id])
+  }, [next, prev, navigate, recipe.id, showIng])
 
-  // Swipe left / right on touch screens.
-  const touchX = useRef<number | null>(null)
+  // Swipe left / right to turn the page: a finger, a mouse drag, or two fingers on a trackpad.
+  // Mostly sideways only, so scrolling a long step never turns it; never while the ingredients are open.
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const turn = (dx: number, dy: number) => {
+    swipe.current = null
+    if (showIng || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return false
+    ;(dx < 0 ? next : prev)()
+    return true
+  }
+  // Kept outside the effect: turning the page re-runs it, and the gesture must not start over.
+  const wheel = useRef({ sum: 0, used: false, quiet: 0 })
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || showIng || document.querySelector('[role="dialog"]')) return
+      e.preventDefault() // the browser's own two-finger Back gesture would leave cook mode
+      // One page per gesture: the trackpad keeps sending events while it coasts, so wait for quiet.
+      const g = wheel.current
+      window.clearTimeout(g.quiet)
+      g.quiet = window.setTimeout(() => ((g.sum = 0), (g.used = false)), 250)
+      if (g.used) return
+      g.sum += e.deltaX
+      if (Math.abs(g.sum) > 120) {
+        g.used = true
+        ;(g.sum > 0 ? next : prev)()
+      }
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [next, prev, showIng])
   const step = steps[i]
   const img = step ? imgs[step.id] : undefined
 
   return (
     <div
       className="flex min-h-dvh flex-col overflow-x-clip bg-background"
-      onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        if (touchX.current == null) return
-        const dx = e.changedTouches[0].clientX - touchX.current
-        if (Math.abs(dx) > 60) (dx < 0 ? next : prev)()
-        touchX.current = null
+      onTouchStart={(e) => (swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+      onTouchEnd={(e) => swipe.current && turn(e.changedTouches[0].clientX - swipe.current.x, e.changedTouches[0].clientY - swipe.current.y)}
+      onPointerDown={(e) => {
+        // Mouse only (touch is handled above), and not when pressing a button or link.
+        if (e.pointerType === 'mouse' && e.button === 0 && !(e.target as Element).closest('button, a, input, [role="dialog"]')) swipe.current = { x: e.clientX, y: e.clientY }
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType !== 'mouse' || !swipe.current) return
+        if (turn(e.clientX - swipe.current.x, e.clientY - swipe.current.y)) window.getSelection()?.removeAllRanges() // the drag selected text on the way
       }}
     >
       <header className="container-page flex items-center gap-3 py-3">

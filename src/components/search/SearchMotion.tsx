@@ -2,6 +2,7 @@ import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { useRef, type RefObject } from 'react'
+import { SETTLED } from '@/lib/motion'
 
 gsap.registerPlugin(useGSAP, Flip)
 
@@ -35,7 +36,7 @@ export default function SearchMotion({ root, reveal, order, apiRef }: { root: Re
       if (reveal === shown.current) return
       shown.current = reveal
       if (!reveal || !moving()) return
-      gsap.from(gsap.utils.toArray('article', root.current), { autoAlpha: 0, y: 18, duration: 0.55, ease: 'power2.out', clearProps: 'opacity,visibility,transform' })
+      gsap.from(gsap.utils.toArray('article', root.current), { autoAlpha: 0, y: 18, duration: 0.55, ease: 'power2.out', clearProps: SETTLED })
       gsap.from(gsap.utils.toArray('[data-anim="meter"]', root.current), { scaleX: 0, duration: 0.8, delay: 0.25, ease: 'power2.out', clearProps: 'transform' })
     },
     { dependencies: [reveal], scope: root },

@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import type { RefObject } from 'react'
 import { num } from '@/lib/format'
+import { SETTLED } from '@/lib/motion'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -44,7 +45,7 @@ export default function RecipeMotion({ root }: { root: RefObject<HTMLElement | n
           ScrollTrigger.batch(risers, {
             start: 'top 90%',
             once: true,
-            onEnter: (els) => gsap.to(els, { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out', stagger: 0.1, overwrite: true }),
+            onEnter: (els) => gsap.to(els, { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out', stagger: 0.1, overwrite: true, clearProps: SETTLED }),
           })
         }
 

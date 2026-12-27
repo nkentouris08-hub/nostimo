@@ -27,6 +27,13 @@ function Planner() {
   const { user, openGate } = useAuth()
   const plans = useMyPlans(user?.id)
   const [step, setStep] = useState(0)
+  // Which way the last step change went, so the new step slides in from that side (as in cook mode).
+  // 0 on first load: nothing slides when the page opens.
+  const [dir, setDir] = useState(0)
+  const go = (n: number) => {
+    setDir(n > step ? 1 : -1)
+    setStep(n)
+  }
   const [period, setPeriod] = useState<'weekly' | 'monthly'>('weekly')
   const [meals, setMeals] = useState(3)
   const [mind, setMind] = useState('')
@@ -147,16 +154,18 @@ function Planner() {
       <h1 className="text-3xl font-semibold sm:text-4xl">{t('planner.title')}</h1>
       <p className="mt-2 text-lg text-muted-foreground">{t('planner.sub')}</p>
 
-      <section className="mt-8 rounded-3xl border bg-card p-6">
+      <section className="mt-8 overflow-x-clip rounded-3xl border bg-card p-6">
         <div className="flex gap-1.5" aria-hidden>
           {steps.map((_, i) => <span key={i} className={cn('h-1.5 flex-1 rounded-full', i <= step ? 'bg-primary' : 'bg-muted')} />)}
         </div>
-        <h2 className="mt-6 text-xl font-semibold">{steps[step].title}</h2>
-        <div className="mt-5">{steps[step].body}</div>
+        <div key={step} className={dir > 0 ? 'step-next' : dir < 0 ? 'step-prev' : undefined}>
+          <h2 className="mt-6 text-xl font-semibold">{steps[step].title}</h2>
+          <div className="mt-5">{steps[step].body}</div>
+        </div>
         <div className="mt-8 flex justify-between gap-2">
-          <Button variant="outline" size="lg" disabled={step === 0} onClick={() => setStep(step - 1)}><ArrowLeft />{t('common.back')}</Button>
+          <Button variant="outline" size="lg" disabled={step === 0} onClick={() => go(step - 1)}><ArrowLeft />{t('common.back')}</Button>
           {step < steps.length - 1 ? (
-            <Button size="lg" onClick={() => setStep(step + 1)}>{t('common.next')}<ArrowRight /></Button>
+            <Button size="lg" onClick={() => go(step + 1)}>{t('common.next')}<ArrowRight /></Button>
           ) : (
             <Button size="lg" onClick={() => gen.mutate()}><Sparkles />{t('planner.generate')}</Button>
           )}

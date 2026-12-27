@@ -5,6 +5,7 @@ import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import type { RefObject } from 'react'
 import { eur } from '@/lib/format'
+import { SETTLED } from '@/lib/motion'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -43,6 +44,10 @@ export default function LandingMotion({ root }: { root: RefObject<HTMLElement | 
             prevent: (node) => !!node.closest?.('[data-radix-popper-content-wrapper], [role="dialog"], [data-vaul-drawer]'),
           })
           lenis.on('scroll', ScrollTrigger.update)
+          // A dialog, sheet or select locks the page (Radix marks <body> with data-scroll-locked).
+          // Lenis scrolls by itself, so it has to pause too, or the wheel moves the page behind the popup.
+          const locked = new MutationObserver(() => (document.body.hasAttribute('data-scroll-locked') ? lenis.stop() : lenis.start()))
+          locked.observe(document.body, { attributes: true, attributeFilter: ['data-scroll-locked'] })
 
           // How it works: the steps rise one after another and draw their top rule.
           const steps = q<HTMLElement>('[data-anim="step"]')
@@ -52,7 +57,7 @@ export default function LandingMotion({ root }: { root: RefObject<HTMLElement | 
             gsap.set(lines, { scaleX: 0 })
             gsap
               .timeline({ scrollTrigger: { trigger: steps[0], start: 'top 85%', once: true } })
-              .to(steps, { autoAlpha: 1, y: 0, duration: 0.9, ease: 'power3.out', stagger: 0.16 })
+              .to(steps, { autoAlpha: 1, y: 0, duration: 0.9, ease: 'power3.out', stagger: 0.16, clearProps: SETTLED })
               .to(lines, { scaleX: 1, duration: 1, ease: 'power2.inOut', stagger: 0.16 }, 0.15)
           }
 
@@ -77,7 +82,7 @@ export default function LandingMotion({ root }: { root: RefObject<HTMLElement | 
             ScrollTrigger.batch(risers, {
               start: 'top 88%',
               once: true,
-              onEnter: (els) => gsap.to(els, { autoAlpha: 1, y: 0, duration: 0.95, ease: 'power3.out', stagger: 0.12, overwrite: true }),
+              onEnter: (els) => gsap.to(els, { autoAlpha: 1, y: 0, duration: 0.95, ease: 'power3.out', stagger: 0.12, overwrite: true, clearProps: SETTLED }),
             })
           }
 
@@ -117,6 +122,7 @@ export default function LandingMotion({ root }: { root: RefObject<HTMLElement | 
           // different amounts, so they read as two layers.
           const hero = q<HTMLElement>('[data-anim="hero"]')[0]
           let onMove: ((e: PointerEvent) => void) | undefined
+          let onLeave: (() => void) | undefined
           if (pointer && hero) {
             const photo = q('[data-anim="hero-photo"]')[0]
             const receipt = q('[data-anim="hero-receipt"]')[0]
@@ -130,11 +136,15 @@ export default function LandingMotion({ root }: { root: RefObject<HTMLElement | 
               rx(nx * 26)
               ry(ny * 18)
             }
+            onLeave = () => [px, py, rx, ry].forEach((go) => go(0)) // drift back to centre
             hero.addEventListener('pointermove', onMove)
+            hero.addEventListener('pointerleave', onLeave)
           }
 
           return () => {
             if (hero && onMove) hero.removeEventListener('pointermove', onMove)
+            if (hero && onLeave) hero.removeEventListener('pointerleave', onLeave)
+            locked.disconnect()
             lenis.destroy()
           }
         },
