@@ -1,7 +1,6 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import type { RefObject } from 'react'
 import { num } from '@/lib/format'
 import { SETTLED } from '@/lib/motion'
 
@@ -20,7 +19,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 //   step-dot     a step number, fills in when it passes the reading line
 //   step-fill    the line from one step to the next, drawn as you scroll past it
 // data-count="550" counts a number up from zero when it comes into view.
-export default function RecipeMotion({ root }: { root: RefObject<HTMLElement | null> }) {
+export default function RecipeMotion({ root }: { root: HTMLElement }) {
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
@@ -98,7 +97,7 @@ export default function RecipeMotion({ root }: { root: RefObject<HTMLElement | n
           clearTimeout(timer)
           timer = window.setTimeout(() => ScrollTrigger.refresh(), 150)
         })
-        if (root.current) ro.observe(root.current)
+        ro.observe(root)
         return () => {
           clearTimeout(timer)
           ro.disconnect()

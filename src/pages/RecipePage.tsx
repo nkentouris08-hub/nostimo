@@ -47,7 +47,8 @@ export default function RecipePage() {
         <Button asChild variant="outline" className="mt-6"><Link to="/">{t('common.go_home')}</Link></Button>
       </div>
     )
-  return <Recipe recipe={recipe} />
+  // Keyed, so moving to another recipe starts fresh: servings, intro and motion.
+  return <Recipe key={recipe.id} recipe={recipe} />
 }
 
 function Recipe({ recipe }: { recipe: RecipeFull }) {
@@ -62,7 +63,8 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
     setTouched(true)
     setServings((s) => s + d)
   }
-  const root = useRef<HTMLElement>(null)
+  // Set once attached; the motion waits for it (see Landing.tsx for why a ref is not enough).
+  const [root, setRoot] = useState<HTMLElement | null>(null)
 
   // Keep the cooking selection in step with the servings shown here.
   useEffect(() => {
@@ -100,7 +102,7 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
   }, [recipe.title])
 
   return (
-    <article ref={root} className="container-page pb-28 pt-4 sm:pt-8">
+    <article ref={setRoot} className="container-page pb-28 pt-4 sm:pt-8">
       <Button variant="ghost" size="sm" className="-ml-2 mb-3" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
         <ArrowLeft />
         {t('common.back')}
@@ -338,7 +340,7 @@ function Recipe({ recipe }: { recipe: RecipeFull }) {
       </div>
 
       {/* Starts once the store prices have settled, so the sections are in place when it measures. */}
-      {!prices.isLoading && (
+      {root && !prices.isLoading && (
         <MotionSlot>
           <RecipeMotion root={root} />
         </MotionSlot>

@@ -16,7 +16,7 @@ const moving = () => window.matchMedia('(prefers-reduced-motion: no-preference)'
 //           there when this mounts (coming back to the page) just show.
 //   order   changes when the sort changes: the cards slide to their new places (GSAP Flip).
 //           SearchPage calls apiRef.beforeSort() first, so Flip knows where they started.
-export default function SearchMotion({ root, reveal, order, apiRef }: { root: RefObject<HTMLElement | null>; reveal: number; order: string; apiRef: RefObject<SearchMotionApi | null> }) {
+export default function SearchMotion({ root, reveal, order, apiRef }: { root: HTMLElement; reveal: number; order: string; apiRef: RefObject<SearchMotionApi | null> }) {
   const shown = useRef(reveal)
   const sorted = useRef(order)
   const before = useRef<Flip.FlipState | null>(null)
@@ -25,7 +25,7 @@ export default function SearchMotion({ root, reveal, order, apiRef }: { root: Re
 
   useGSAP(
     () => {
-      apiRef.current = { beforeSort: contextSafe(() => void (before.current = moving() ? Flip.getState(gsap.utils.toArray('article', root.current)) : null)) }
+      apiRef.current = { beforeSort: contextSafe(() => void (before.current = moving() ? Flip.getState(gsap.utils.toArray('article', root)) : null)) }
       return () => void (apiRef.current = null)
     },
     { scope: root },
@@ -36,8 +36,8 @@ export default function SearchMotion({ root, reveal, order, apiRef }: { root: Re
       if (reveal === shown.current) return
       shown.current = reveal
       if (!reveal || !moving()) return
-      gsap.from(gsap.utils.toArray('article', root.current), { autoAlpha: 0, y: 18, duration: 0.55, ease: 'power2.out', clearProps: SETTLED })
-      gsap.from(gsap.utils.toArray('[data-anim="meter"]', root.current), { scaleX: 0, duration: 0.8, delay: 0.25, ease: 'power2.out', clearProps: 'transform' })
+      gsap.from(gsap.utils.toArray('article', root), { autoAlpha: 0, y: 18, duration: 0.55, ease: 'power2.out', clearProps: SETTLED })
+      gsap.from(gsap.utils.toArray('[data-anim="meter"]', root), { scaleX: 0, duration: 0.8, delay: 0.25, ease: 'power2.out', clearProps: 'transform' })
     },
     { dependencies: [reveal], scope: root },
   )

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useLayoutEffect, type ReactNode } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '@/components/layout/Footer'
 import { GateModal } from '@/components/layout/GateModal'
@@ -31,12 +31,22 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } },
 })
 
+// Every new page starts at the top. On the home page every visit counts, the logo clicked while
+// already there included. A layout effect, so the page is at the top before its motion measures.
 function ScrollTop() {
-  const { pathname } = useLocation()
-  useEffect(() => {
+  const { pathname, key } = useLocation()
+  const page = pathname === '/' ? key : pathname
+  useLayoutEffect(() => {
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [page])
   return null
+}
+
+// The home page mounts fresh on every visit, so its intro and scroll animations play each time,
+// as they do after a refresh.
+function Home() {
+  const { key } = useLocation()
+  return <Landing key={key} />
 }
 
 function PageFallback() {
@@ -75,7 +85,7 @@ export default function App() {
               <ScrollTop />
               <Shell>
                 <Routes>
-                  <Route path="/" element={<Landing />} />
+                  <Route path="/" element={<Home />} />
                   <Route path="/auth" element={<AuthPage />} />
                   <Route path="/search" element={<SearchPage />} />
                   <Route path="/recipe/:id" element={<RecipePage />} />

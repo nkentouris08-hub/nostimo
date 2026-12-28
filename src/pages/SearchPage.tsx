@@ -82,11 +82,12 @@ export default function SearchPage() {
   }, [q.isFetching])
 
   const nExtras = countExtras(extrasOf(filters))
-  const root = useRef<HTMLDivElement>(null)
+  // Set once attached; the motion waits for it (see Landing.tsx for why a ref is not enough).
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const motion = useRef<SearchMotionApi | null>(null)
 
   return (
-    <div ref={root} className="container-page pb-24 pt-6 sm:pt-10">
+    <div ref={setRoot} className="container-page pb-24 pt-6 sm:pt-10">
       <SearchBar key={params.toString()} size="md" initial={filters ?? undefined} busy={q.isFetching} onSubmit={(core) => go(core, extrasOf(filters))} />
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -195,7 +196,7 @@ export default function SearchPage() {
 
       {q.data && <p className="mt-8 text-xs text-muted-foreground">{t('ai.disclaimer')} {t('price.prorated')}</p>}
 
-      {filters && (
+      {root && filters && (
         <MotionSlot>
           <SearchMotion root={root} reveal={q.data ? q.dataUpdatedAt : 0} order={ids.join()} apiRef={motion} />
         </MotionSlot>

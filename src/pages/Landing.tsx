@@ -1,5 +1,5 @@
 import { ArrowRight, BadgeEuro, CalendarDays, ChefHat, Refrigerator, Scale, Store } from 'lucide-react'
-import { Fragment, lazy, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, lazy, useEffect, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { MotionSlot } from '@/components/motion/MotionSlot'
@@ -35,11 +35,14 @@ export default function Landing() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const demo = useDemoRecipes()
-  const root = useRef<HTMLDivElement>(null)
+  // The page's container, set once it is attached. The motion waits for it: a child runs its setup
+  // before React attaches the parent's ref, so on a repeat visit (motion file already loaded) a ref
+  // would still be empty and nothing would animate.
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const title = t('landing.hero_title')
 
   return (
-    <div ref={root}>
+    <div ref={setRoot}>
       {/* Hero: the search is the first thing you can touch. */}
       <section className="relative overflow-hidden" data-anim="hero">
         <div className="container-page grid items-center gap-10 pb-16 pt-8 sm:pt-14 lg:grid-cols-[1.2fr_1fr] lg:gap-12 lg:pb-24">
@@ -176,7 +179,7 @@ export default function Landing() {
       </section>
 
       {/* Starts once the demo recipes have settled, so every section is in place when it measures. */}
-      {(demo.isFetched || demo.isError) && (
+      {root && (demo.isFetched || demo.isError) && (
         <MotionSlot>
           <LandingMotion root={root} />
         </MotionSlot>

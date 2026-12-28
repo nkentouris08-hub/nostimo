@@ -3,7 +3,6 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
-import type { RefObject } from 'react'
 import { eur } from '@/lib/format'
 import { SETTLED } from '@/lib/motion'
 
@@ -22,7 +21,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 //   float       a decorative circle in that panel
 //   hero        the hero section; hero-photo and hero-receipt follow the pointer
 // data-count="12.76" counts a price up from zero when it comes into view.
-export default function LandingMotion({ root }: { root: RefObject<HTMLElement | null> }) {
+export default function LandingMotion({ root }: { root: HTMLElement }) {
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
